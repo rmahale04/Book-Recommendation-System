@@ -4730,23 +4730,43 @@ def admin_analytics():
     # Generate charts
     generate_charts(cursor, time_range)
     
-    # Top rated books
+    # Most popular books
+    # popularity = shelf adds x3 + reviews x2 + page views x1
+    # (each count has its own subquery so the JOINs never multiply each other)
     cursor.execute("""
-        SELECT 
+        SELECT
+            b.book_id,
             b.title,
             a.name AS author,
-            b.language,
-            AVG(r.ratings) AS avg_rating,
-            COUNT(r.review_id) AS review_count
+            b.cover_image_url,
+            COALESCE(sh.shelf_count, 0)  AS shelf_count,
+            COALESCE(rv.review_count, 0) AS review_count,
+            COALESCE(vw.view_count, 0)   AS view_count,
+            (COALESCE(sh.shelf_count, 0) * 3
+             + COALESCE(rv.review_count, 0) * 2
+             + COALESCE(vw.view_count, 0)) AS popularity_score
         FROM books b
         LEFT JOIN authors a ON b.author_id = a.author_id
-        LEFT JOIN reviews r ON b.book_id = r.book_id
-        GROUP BY b.book_id
-        HAVING review_count > 0
-        ORDER BY avg_rating DESC, review_count DESC
+        LEFT JOIN (
+            SELECT book_id, COUNT(DISTINCT shelf_id) AS shelf_count
+            FROM user_shelf_books
+            GROUP BY book_id
+        ) sh ON sh.book_id = b.book_id
+        LEFT JOIN (
+            SELECT book_id, COUNT(*) AS review_count
+            FROM reviews
+            GROUP BY book_id
+        ) rv ON rv.book_id = b.book_id
+        LEFT JOIN (
+            SELECT book_id, COUNT(*) AS view_count
+            FROM user_book_views
+            GROUP BY book_id
+        ) vw ON vw.book_id = b.book_id
+        HAVING popularity_score > 0
+        ORDER BY popularity_score DESC, b.title ASC
         LIMIT 10
     """)
-    top_books = cursor.fetchall()
+    popular_books = cursor.fetchall()
     
     # Most active users
     cursor.execute("""
@@ -4765,11 +4785,140 @@ def admin_analytics():
         LIMIT 10
     """)
     active_users = cursor.fetchall()
-    
+
+    # ---------- extra data for the analytics view ----------
+    # New users this month (count)
+    cursor.execute("""
+        SELECT COUNT(*) AS total FROM users
+        WHERE join_date >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+    """)
+    new_users = cursor.fetchone()["total"]
+
+    # Pending author requests
+    cursor.execute("SELECT COUNT(*) AS total FROM author_requests WHERE status='pending'")
+    pending_requests = cursor.fetchone()["total"]
+
+    # Genre donut: top 5 genres + "Others"
+    cursor.execute("""
+        SELECT g.genre_name, COUNT(bg.book_id) AS book_count
+        FROM genres g
+        JOIN book_genres bg ON g.genre_id = bg.genre_id
+        GROUP BY g.genre_id, g.genre_name
+        ORDER BY book_count DESC
+    """)
+    genre_rows = cursor.fetchall()
+    palette = ["#667eea", "#f093fb", "#4facfe", "#43e97b", "#feca57"]
+    slices = [(r["genre_name"], r["book_count"]) for r in genre_rows[:5]]
+    others = sum(r["book_count"] for r in genre_rows[5:])
+    if others:
+        slices.append(("Others", others))
+    genre_total = sum(c for _, c in slices) or 1
+    circumference = 238.76          # 2 * pi * r (r = 38)
+    genre_slices = []
+    offset = 0
+    for i, (name, count) in enumerate(slices):
+        length = count / genre_total * circumference
+        genre_slices.append({
+            "name": name,
+            "count": count,
+            "pct": round(count / genre_total * 100),
+            "dash": round(length, 2),
+            "offset": round(-offset, 2),
+            "color": "#b0b5c3" if name == "Others" else palette[i % len(palette)],
+        })
+        offset += length
+
+    # Language meters
+    cursor.execute("""
+        SELECT COALESCE(language, 'Not set') AS language, COUNT(*) AS book_count
+        FROM books
+        GROUP BY language
+        ORDER BY book_count DESC
+    """)
+    lang_rows = cursor.fetchall()
+    lang_total = sum(r["book_count"] for r in lang_rows) or 1
+    language_stats = [{
+        "name": r["language"],
+        "count": r["book_count"],
+        "pct": round(r["book_count"] / lang_total * 100),
+    } for r in lang_rows]
+
+    # Last 6 calendar months (oldest first)
+    month_keys, month_labels = [], []
+    y, mo = now.year, now.month
+    for _ in range(6):
+        month_keys.append(f"{y}-{mo:02d}")
+        month_labels.append(date(y, mo, 1).strftime("%b").upper())
+        mo -= 1
+        if mo == 0:
+            mo, y = 12, y - 1
+    month_keys.reverse()
+    month_labels.reverse()
+
+    cursor.execute("""
+        SELECT DATE_FORMAT(join_date, '%Y-%m') AS m, COUNT(*) AS c
+        FROM users
+        WHERE join_date >= DATE_SUB(NOW(), INTERVAL 7 MONTH)
+        GROUP BY DATE_FORMAT(join_date, '%Y-%m')
+    """)
+    users_by_month = {r["m"]: r["c"] for r in cursor.fetchall()}
+
+    cursor.execute("""
+        SELECT DATE_FORMAT(review_date, '%Y-%m') AS m,
+               COUNT(*) AS c, AVG(ratings) AS avg_rating
+        FROM reviews
+        WHERE review_date >= DATE_SUB(NOW(), INTERVAL 7 MONTH)
+        GROUP BY DATE_FORMAT(review_date, '%Y-%m')
+    """)
+    reviews_by_month = {r["m"]: r for r in cursor.fetchall()}
+
+    user_vals = [int(users_by_month.get(k, 0)) for k in month_keys]
+    review_vals = [int(reviews_by_month[k]["c"]) if k in reviews_by_month else 0
+                   for k in month_keys]
+    review_avgs = [round(float(reviews_by_month[k]["avg_rating"]), 1)
+                   if k in reviews_by_month and reviews_by_month[k]["avg_rating"] else 0
+                   for k in month_keys]
+
+    # Area chart geometry (SVG viewBox 800 x 280, baseline y=270, top y=45)
+    def build_series(values):
+        peak = max(values) or 1
+        step = 740 / (len(values) - 1)
+        pts = [(round(40 + i * step), round(270 - v / peak * 225), v)
+               for i, v in enumerate(values)]
+        line = "M " + " L ".join(f"{x} {yy}" for x, yy, _ in pts)
+        area = line + " L 780 270 L 40 270 Z"
+        return {"points": pts, "line": line, "area": area, "peak": max(values)}
+
+    growth_chart = {
+        "labels": month_labels,
+        "reviews": build_series(review_vals),
+        "users": build_series(user_vals),
+    }
+
+    # Monthly review bars
+    max_reviews = max(review_vals) or 1
+    review_bars = [{
+        "label": month_labels[i],
+        "count": review_vals[i],
+        "avg": review_avgs[i],
+        "height": max(4, round(review_vals[i] / max_reviews * 100)) if review_vals[i] else 4,
+    } for i in range(6)]
+    reviews_6m = sum(review_vals)
+    peak_month_reviews = max(review_vals)
+
     cursor.close()
     conn.close()
     
     return render_template("admin_analytics.html",
+                         generated_at=now.strftime("%d %b %Y, %H:%M"),
+                         new_users=new_users,
+                         pending_requests=pending_requests,
+                         genre_slices=genre_slices,
+                         language_stats=language_stats,
+                         growth_chart=growth_chart,
+                         review_bars=review_bars,
+                         reviews_6m=reviews_6m,
+                         peak_month_reviews=peak_month_reviews,
                          total_users=total_users,
                          total_books=total_books,
                          total_authors=total_authors,
@@ -4778,10 +4927,85 @@ def admin_analytics():
                          total_genres=total_genres,
                          new_users_percent=new_users_percent,
                          active_authors=active_authors,
-                         top_books=top_books,
+                         popular_books=popular_books,
                          active_users=active_users,
                          time_range=time_range,
                          timestamp=int(datetime.now().timestamp()))
+
+# -------------------------
+# Admin Reports
+# -------------------------
+@app.route("/admin/reports")
+def admin_reports():
+    if session.get("role", "").lower() != "admin":
+        flash("Access denied. Admins only.")
+        return redirect(url_for("home"))
+
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    # 1. Total books
+    cursor.execute("SELECT COUNT(*) AS total FROM books")
+    total_books = cursor.fetchone()["total"]
+
+    # 2. Books per genre
+    cursor.execute("""
+        SELECT g.genre_name, COUNT(bg.book_id) AS total_books
+        FROM genres g
+        LEFT JOIN book_genres bg ON g.genre_id = bg.genre_id
+        GROUP BY g.genre_id, g.genre_name
+        ORDER BY total_books DESC, g.genre_name
+    """)
+    books_per_genre = cursor.fetchall()
+
+    # 3. Books per author (top 15)
+    cursor.execute("""
+        SELECT a.name AS author_name, COUNT(b.book_id) AS total_books
+        FROM authors a
+        LEFT JOIN books b ON a.author_id = b.author_id
+        GROUP BY a.author_id, a.name
+        ORDER BY total_books DESC, a.name
+        LIMIT 15
+    """)
+    books_per_author = cursor.fetchall()
+
+    # 4. Recently added books (latest book_id first)
+    cursor.execute("""
+        SELECT book_id, title, published_year
+        FROM books
+        ORDER BY book_id DESC
+        LIMIT 10
+    """)
+    recent_books = cursor.fetchall()
+
+    # 5. Genre gap analysis: searches vs books
+    cursor.execute("""
+        SELECT
+            g.genre_name,
+            COUNT(DISTINCT bg.book_id) AS total_books_in_db,
+            (SELECT COUNT(*)
+               FROM user_search_history h
+              WHERE LOWER(h.search_query)
+                    LIKE CONCAT('%', LOWER(g.genre_name), '%')) AS search_count
+        FROM genres g
+        LEFT JOIN book_genres bg ON g.genre_id = bg.genre_id
+        GROUP BY g.genre_id, g.genre_name
+        ORDER BY search_count DESC, total_books_in_db ASC
+    """)
+    gap_analysis = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    return render_template(
+        "admin_reports.html",
+        total_books=total_books,
+        books_per_genre=books_per_genre,
+        books_per_author=books_per_author,
+        recent_books=recent_books,
+        gap_analysis=gap_analysis
+    )
+
 
 def divider():
     return HRFlowable(width="100%", thickness=1, spaceBefore=10, spaceAfter=10)
