@@ -1,74 +1,177 @@
-<h2>Book Inventory Report</h2>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports - Admin</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Segoe UI", Roboto, Arial, sans-serif; }
 
-<h3>Total Books in Database</h3>
-<p><strong>{{ total_books }}</strong></p>
+        body {
+            background: #0d0e13;
+            color: #f1f2f6;
+            min-height: 100vh;
+        }
 
-<h3>Books Per Genre</h3>
-<table class="data-table">
-    <thead>
-        <tr><th>Genre</th><th>Books Count</th></tr>
-    </thead>
-    <tbody>
-        {% for row in books_per_genre %}
-        <tr>
-            <td>{{ row.genre_name }}</td>
-            <td>{{ row.total_books }}</td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #15171f, #1a1c26);
+            padding: 22px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .header .container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 0 auto;
+        }
+        .header h1 { font-size: 28px; }
 
-<h3>Books Per Author</h3>
-<table class="data-table">
-    <thead>
-        <tr><th>Author</th><th>Total Books</th></tr>
-    </thead>
-    <tbody>
-        {% for row in books_per_author %}
-        <tr>
-            <td>{{ row.author_name }}</td>
-            <td>{{ row.total_books }}</td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+        .back-btn {
+            background: rgba(255, 255, 255, 0.12);
+            color: #f1f2f6;
+            padding: 10px 18px;
+            border-radius: 10px;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        .back-btn:hover { background: rgba(255, 255, 255, 0.25); }
 
-<h3>Recently Added Books</h3>
-<table class="data-table">
-    <thead>
-        <tr><th>ID</th><th>Title</th><th>Year</th></tr>
-    </thead>
-    <tbody>
-        {% for row in recent_books %}
-        <tr>
-            <td>{{ row.book_id }}</td>
-            <td>{{ row.title }}</td>
-            <td>{{ row.published_year }}</td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+        .container { max-width: 1200px; margin: 30px auto; padding: 0 20px; }
 
-<hr>
+        /* Box that holds each report */
+        .box {
+            background: #15171f;
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 30px;
+            overflow-x: auto;
+        }
+        .box h2 {
+            font-size: 20px;
+            margin-bottom: 8px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #6d8dff;
+        }
+        .box p { color: #8b90a0; font-size: 14px; margin: 12px 0; }
 
-<h2>Genre Gap Analysis Report</h2>
-<p>This report shows **which genres users search for more vs how many books exist**.</p>
+        .big-number { font-size: 40px; font-weight: 700; color: #6d8dff; margin-top: 10px; }
 
-<table class="data-table">
-    <thead>
-        <tr>
-            <th>Genre</th>
-            <th>Books in DB</th>
-            <th>Search Count</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for row in gap_analysis %}
-        <tr>
-            <td>{{ row.genre_name }}</td>
-            <td>{{ row.total_books_in_db }}</td>
-            <td>{{ row.search_count }}</td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+        /* Tables */
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th {
+            background: #1e212b;
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+        }
+        td {
+            padding: 12px;
+            color: #bfc4d0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        tr:hover { background: rgba(109, 141, 255, 0.06); }
+        tr:last-child td { border-bottom: none; }
+
+        /* Two reports side by side */
+        .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        @media (max-width: 800px) { .two-col { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="container" style="margin-top: 0; margin-bottom: 0;">
+            <h1>📋 Reports</h1>
+            <div style="display: flex; gap: 10px;">
+                <a href="{{ url_for('admin_dashboard') }}" class="back-btn">← Back to Admin</a>
+                <a href="{{ url_for('admin_analytics') }}" class="back-btn">📊 Analytics</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+
+        <!-- Total books -->
+        <div class="box">
+            <h2>Book Inventory Report</h2>
+            <p>Total Books in Database</p>
+            <div class="big-number">{{ total_books }}</div>
+        </div>
+
+        <!-- Genre and author tables side by side -->
+        <div class="two-col">
+            <div class="box">
+                <h2>Books Per Genre</h2>
+                <table>
+                    <thead><tr><th>Genre</th><th>Books Count</th></tr></thead>
+                    <tbody>
+                        {% for row in books_per_genre %}
+                        <tr><td>{{ row.genre_name }}</td><td>{{ row.total_books }}</td></tr>
+                        {% else %}
+                        <tr><td colspan="2">No data available.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="box">
+                <h2>Books Per Author</h2>
+                <table>
+                    <thead><tr><th>Author</th><th>Total Books</th></tr></thead>
+                    <tbody>
+                        {% for row in books_per_author %}
+                        <tr><td>{{ row.author_name }}</td><td>{{ row.total_books }}</td></tr>
+                        {% else %}
+                        <tr><td colspan="2">No data available.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Recent books -->
+        <div class="box">
+            <h2>Recently Added Books</h2>
+            <table>
+                <thead><tr><th>ID</th><th>Title</th><th>Year</th></tr></thead>
+                <tbody>
+                    {% for row in recent_books %}
+                    <tr>
+                        <td>{{ row.book_id }}</td>
+                        <td>{{ row.title }}</td>
+                        <td>{{ row.published_year or '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3">No data available.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Gap analysis -->
+        <div class="box">
+            <h2>Genre Gap Analysis Report</h2>
+            <p>This report shows <strong>which genres users search for more vs how many books exist</strong>.</p>
+            <table>
+                <thead>
+                    <tr><th>Genre</th><th>Books in DB</th><th>Search Count</th></tr>
+                </thead>
+                <tbody>
+                    {% for row in gap_analysis %}
+                    <tr>
+                        <td>{{ row.genre_name }}</td>
+                        <td>{{ row.total_books_in_db }}</td>
+                        <td>{{ row.search_count }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3">No data available.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+</body>
+</html>
