@@ -4679,60 +4679,49 @@ def admin_analytics():
     if session.get("role", "").lower() != "admin":
         flash("Access denied. Admins only.")
         return redirect(url_for("home"))
-    
+
     time_range = request.args.get('time_range', 'month')
-    
+
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
-    
-    # Calculate date filter
+
     now = datetime.now()
-    if time_range == 'week':
-        date_filter = now - timedelta(days=7)
-    elif time_range == 'month':
-        date_filter = now - timedelta(days=30)
-    elif time_range == 'year':
-        date_filter = now - timedelta(days=365)
-    else:
-        date_filter = datetime(2000, 1, 1)
-    
-    # Get basic stats
+
+    # ---------- basic stats ----------
     cursor.execute("SELECT COUNT(*) AS total FROM users")
     total_users = cursor.fetchone()["total"]
-    
+
     cursor.execute("SELECT COUNT(*) AS total FROM books")
     total_books = cursor.fetchone()["total"]
-    
+
     cursor.execute("SELECT COUNT(*) AS total FROM authors")
     total_authors = cursor.fetchone()["total"]
-    
+
     cursor.execute("SELECT COUNT(*) AS total FROM reviews")
     total_reviews = cursor.fetchone()["total"]
-    
+
     cursor.execute("SELECT AVG(ratings) AS avg FROM reviews WHERE ratings IS NOT NULL")
     avg_rating = cursor.fetchone()["avg"] or 0
-    
+
     cursor.execute("SELECT COUNT(*) AS total FROM genres")
     total_genres = cursor.fetchone()["total"]
-    
-    # New users this month
+
+    # New users in last 30 days
     cursor.execute("""
-        SELECT COUNT(*) AS total FROM users 
+        SELECT COUNT(*) AS total FROM users
         WHERE join_date >= DATE_SUB(NOW(), INTERVAL 30 DAY)
     """)
     new_users = cursor.fetchone()["total"]
     new_users_percent = round((new_users / total_users * 100) if total_users > 0 else 0, 1)
-    
+
     # Active authors (who have books)
     cursor.execute("SELECT COUNT(DISTINCT author_id) AS total FROM books")
     active_authors = cursor.fetchone()["total"]
-    
-    # Generate charts
+
+    # Charts for the PDF export
     generate_charts(cursor, time_range)
-    
-    # Most popular books
-    # popularity = shelf adds x3 + reviews x2 + page views x1
-    # (each count has its own subquery so the JOINs never multiply each other)
+
+    # ---------- most popular books ----------
     cursor.execute("""
         SELECT
             b.book_id,
@@ -4767,10 +4756,10 @@ def admin_analytics():
         LIMIT 10
     """)
     popular_books = cursor.fetchall()
-    
-    # Most active users
+
+    # ---------- most active users ----------
     cursor.execute("""
-        SELECT 
+        SELECT
             u.username,
             u.join_date,
             COUNT(DISTINCT r.review_id) AS review_count,
@@ -4786,32 +4775,33 @@ def admin_analytics():
     """)
     active_users = cursor.fetchall()
 
-    # ---------- extra data for the analytics view ----------
-    # New users this month (count)
-    cursor.execute("""
-        SELECT COUNT(*) AS total FROM users
-        WHERE join_date >= DATE_SUB(NOW(), INTERVAL 30 DAY)
-    """)
-    new_users = cursor.fetchone()["total"]
-
     # Pending author requests
     cursor.execute("SELECT COUNT(*) AS total FROM author_requests WHERE status='pending'")
     pending_requests = cursor.fetchone()["total"]
 
-    # Genre donut: top 5 genres + "Others"
+    # ---------- genre donut: top N genres + "Others" ----------
+    GENRE_TOP_N = 10        # <-- change this to show more / fewer genres
+
     cursor.execute("""
         SELECT g.genre_name, COUNT(bg.book_id) AS book_count
         FROM genres g
         JOIN book_genres bg ON g.genre_id = bg.genre_id
         GROUP BY g.genre_id, g.genre_name
-        ORDER BY book_count DESC
+        ORDER BY book_count DESC, g.genre_name ASC
     """)
     genre_rows = cursor.fetchall()
-    palette = ["#667eea", "#f093fb", "#4facfe", "#43e97b", "#feca57"]
-    slices = [(r["genre_name"], r["book_count"]) for r in genre_rows[:5]]
-    others = sum(r["book_count"] for r in genre_rows[5:])
+
+    palette = [
+        "#667eea", "#f093fb", "#4facfe", "#43e97b", "#feca57",
+        "#fa709a", "#ff6b6b", "#a29bfe", "#00d2d3", "#f97316",
+        "#14b8a6", "#e879f9", "#84cc16", "#38bdf8", "#fb7185",
+    ]
+
+    slices = [(r["genre_name"], r["book_count"]) for r in genre_rows[:GENRE_TOP_N]]
+    others = sum(r["book_count"] for r in genre_rows[GENRE_TOP_N:])
     if others:
         slices.append(("Others", others))
+
     genre_total = sum(c for _, c in slices) or 1
     circumference = 238.76          # 2 * pi * r (r = 38)
     genre_slices = []
@@ -4821,14 +4811,14 @@ def admin_analytics():
         genre_slices.append({
             "name": name,
             "count": count,
-            "pct": round(count / genre_total * 100),
+            "pct": round(count / genre_total * 100, 1),
             "dash": round(length, 2),
             "offset": round(-offset, 2),
             "color": "#b0b5c3" if name == "Others" else palette[i % len(palette)],
         })
         offset += length
 
-    # Language meters
+    # ---------- language meters ----------
     cursor.execute("""
         SELECT COALESCE(language, 'Not set') AS language, COUNT(*) AS book_count
         FROM books
@@ -4843,7 +4833,7 @@ def admin_analytics():
         "pct": round(r["book_count"] / lang_total * 100),
     } for r in lang_rows]
 
-    # Last 6 calendar months (oldest first)
+    # ---------- last 6 calendar months (oldest first) ----------
     month_keys, month_labels = [], []
     y, mo = now.year, now.month
     for _ in range(6):
@@ -4904,35 +4894,40 @@ def admin_analytics():
         "height": max(4, round(review_vals[i] / max_reviews * 100)) if review_vals[i] else 4,
     } for i in range(6)]
     reviews_6m = sum(review_vals)
+
+    # Busiest month (count + month name)
     peak_month_reviews = max(review_vals)
+    peak_month_label = (
+        month_labels[review_vals.index(peak_month_reviews)]
+        if peak_month_reviews > 0 else "-"
+    )
 
     cursor.close()
     conn.close()
-    
-    return render_template("admin_analytics.html",
-                         generated_at=now.strftime("%d %b %Y, %H:%M"),
-                         new_users=new_users,
-                         pending_requests=pending_requests,
-                         genre_slices=genre_slices,
-                         language_stats=language_stats,
-                         growth_chart=growth_chart,
-                         review_bars=review_bars,
-                         reviews_6m=reviews_6m,
-                         peak_month_reviews=peak_month_reviews,
-                         total_users=total_users,
-                         total_books=total_books,
-                         total_authors=total_authors,
-                         total_reviews=total_reviews,
-                         avg_rating=round(avg_rating, 1),
-                         total_genres=total_genres,
-                         new_users_percent=new_users_percent,
-                         active_authors=active_authors,
-                         popular_books=popular_books,
-                         active_users=active_users,
-                         time_range=time_range,
-                         timestamp=int(datetime.now().timestamp()))
 
-# -------------------------
+    return render_template("admin_analytics.html",
+                           generated_at=now.strftime("%d %b %Y, %H:%M"),
+                           new_users=new_users,
+                           pending_requests=pending_requests,
+                           genre_slices=genre_slices,
+                           language_stats=language_stats,
+                           growth_chart=growth_chart,
+                           review_bars=review_bars,
+                           reviews_6m=reviews_6m,
+                           peak_month_reviews=peak_month_reviews,
+                           peak_month_label=peak_month_label,
+                           total_users=total_users,
+                           total_books=total_books,
+                           total_authors=total_authors,
+                           total_reviews=total_reviews,
+                           avg_rating=round(avg_rating, 1),
+                           total_genres=total_genres,
+                           new_users_percent=new_users_percent,
+                           active_authors=active_authors,
+                           popular_books=popular_books,
+                           active_users=active_users,
+                           time_range=time_range,
+                           timestamp=int(datetime.now().timestamp()))# -------------------------
 # Admin Reports
 # -------------------------
 @app.route("/admin/reports")
