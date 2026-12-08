@@ -290,7 +290,7 @@
     </div>
 
     <!-- Donut: genres -->
-    <div class="lg:col-span-4 p-6 rounded-xl bg-surface-container-low shadow-sm border border-white/[0.07] flex flex-col justify-between">
+    <div class="lg:col-span-4 p-6 rounded-xl bg-surface-container-low shadow-sm border border-white/[0.07] flex flex-col justify-start">
       <div class="mb-4">
         <h2 class="font-headline-md text-headline-md text-on-surface">Catalog Breakdown</h2>
         <p class="font-body-sm text-body-sm text-on-surface-variant">Books by genre</p>
@@ -301,7 +301,7 @@
           <circle cx="50" cy="50" fill="none" r="38" stroke="#262a37" stroke-width="12"></circle>
           {% for s in genre_slices %}
           <circle cx="50" cy="50" fill="none" r="38" stroke="{{ s.color }}" stroke-width="12"
-                  stroke-dasharray="{{ s.dash }} 238.76" stroke-dashoffset="{{ s.offset }}"><title>{{ s.name }}: {{ s.count }}</title></circle>
+                  stroke-dasharray="{{ s.dash }} 238.76" stroke-dashoffset="{{ s.offset }}"><title>{{ s.name }}: {{ s.count }} ({{ s.pct }}%)</title></circle>
           {% endfor %}
         </svg>
         <div class="absolute flex flex-col items-center justify-center text-center">
@@ -309,14 +309,16 @@
           <span class="font-label-caps text-label-caps text-outline uppercase">Titles</span>
         </div>
       </div>
-      <div class="grid grid-cols-2 gap-2.5 mt-2">
+
+      <!-- Legend: no height limit and no inner scroll, so every genre and "Others" is fully visible -->
+      <div class="grid grid-cols-2 gap-2 mt-4">
         {% for s in genre_slices %}
-        <div class="flex items-center justify-between p-2 rounded bg-surface-container">
+        <div class="flex items-center justify-between gap-2 p-2 rounded bg-surface-container" title="{{ s.name }}: {{ s.count }} books">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: {{ s.color }};"></span>
             <span class="font-body-sm text-body-sm text-on-surface truncate">{{ s.name }}</span>
           </div>
-          <span class="font-body-sm text-body-sm font-bold text-on-surface">{{ s.pct }}%</span>
+          <span class="font-body-sm text-body-sm font-bold text-on-surface shrink-0">{{ s.pct }}%</span>
         </div>
         {% endfor %}
       </div>
@@ -330,15 +332,15 @@
   <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
     <!-- Languages -->
-    <div class="lg:col-span-5 p-6 rounded-xl bg-surface-container-low shadow-sm border border-white/[0.07] flex flex-col justify-between">
-      <div class="flex items-center justify-between mb-4">
+    <div class="lg:col-span-5 p-6 rounded-xl bg-surface-container-low shadow-sm border border-white/[0.07] flex flex-col justify-start">
+      <div class="flex items-center justify-between mb-5">
         <div>
           <h2 class="font-headline-md text-headline-md text-on-surface">Language Distribution</h2>
           <p class="font-body-sm text-body-sm text-on-surface-variant">Books available in each language</p>
         </div>
         <span class="material-symbols-outlined text-outline text-[20px]">language</span>
       </div>
-      <div class="space-y-4 my-2">
+      <div class="space-y-5">
         {% set lang_colors = ['#667eea', '#f093fb', '#4facfe', '#43e97b', '#b0b5c3'] %}
         {% for l in language_stats %}
         <div class="space-y-1.5">
@@ -381,6 +383,7 @@
         <div class="p-3 rounded-lg bg-surface-container flex flex-col">
           <span class="font-label-caps text-label-caps text-outline uppercase">Busiest Month</span>
           <span class="font-headline-md text-headline-md text-on-surface">{{ peak_month_reviews }} reviews</span>
+          <span class="font-body-sm text-body-sm text-primary font-bold">{{ peak_month_label }}</span>
         </div>
         <div class="p-3 rounded-lg bg-surface-container flex flex-col">
           <span class="font-label-caps text-label-caps text-outline uppercase">Last 6 Months</span>
@@ -406,7 +409,7 @@
           </div>
           <div>
             <h2 class="font-headline-md text-headline-md text-on-surface">Most Popular Books</h2>
-            <p class="font-body-sm text-body-sm text-on-surface-variant">Shelved &times;3 + reviews &times;2 + views &times;1</p>
+            <p class="font-body-sm text-body-sm text-on-surface-variant"><!--Shelved &times;3 + reviews &times;2 + views &times;1--></p>
           </div>
         </div>
         <div class="relative w-full sm:w-48">
