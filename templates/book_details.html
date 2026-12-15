@@ -433,6 +433,8 @@
         }
 
         .review-card:hover { border-color: rgba(109, 141, 255, 0.3); }
+        .review-card.mine { border-color: rgba(109, 141, 255, 0.55); background: rgba(109, 141, 255, 0.06); }
+        .mine-tag { font-size: 11px; font-weight: 700; color: #a5b4fc; background: rgba(109, 141, 255, 0.16); border: 1px solid rgba(109, 141, 255, 0.4); padding: 2px 8px; border-radius: 999px; margin-left: 8px; }
 
         .review-top {
             display: flex;
@@ -485,7 +487,7 @@
             white-space: nowrap;
         }
         .sentiment-badge.positive { color: #34d399; background: rgba(52, 211, 153, 0.12);  border-color: rgba(52, 211, 153, 0.3); }
-        .sentiment-badge.neutral  { color: #9ca3af; background: rgba(156, 163, 175, 0.12); border-color: rgba(156, 163, 175, 0.3); }
+        .sentiment-badge.neutral  { color: #fbbf24; background: rgba(251, 191, 36, 0.15); border-color: rgba(251, 191, 36, 0.45); }
         .sentiment-badge.negative { color: #f87171; background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.3); }
 
         .sentiment-summary {
@@ -845,28 +847,27 @@
                     {% endif %}
 
                     <div class="review-scroll">
-                        {% if reviews %}
-                            {% for r in reviews %}
-                            <article class="review-card">
+                        {% set my_name = session.get('username') %}
+                        {% set written = reviews | selectattr('review_text') | list %}
+                        {% set ordered = (written | selectattr('username', 'equalto', my_name) | list) + (written | rejectattr('username', 'equalto', my_name) | list) %}
+                        {% if ordered %}
+                            {% for r in ordered %}
+                            <article class="review-card{% if r.username == my_name %} mine{% endif %}">
                                 <div class="review-top">
                                     <div class="reviewer-id">
                                         <div class="avatar-circle">{{ r.username[0]|upper }}</div>
                                         <div>
-                                            <div class="reviewer-name">{{ r.username }}</div>
+                                            <div class="reviewer-name">{{ r.username }}{% if r.username == my_name %}<span class="mine-tag">Your review</span>{% endif %}</div>
                                             <div class="review-stars">{{ '★' * r.ratings + '☆' * (5 - r.ratings) }}</div>
                                         </div>
                                     </div>
                                     <div class="review-meta">
-                                        {% if r.sentiment %}<span class="sentiment-badge {{ r.sentiment }}">{{ r.sentiment|capitalize }}</span>{% endif %}
+                                        {% if r.sentiment or r.emotion %}<span class="sentiment-badge {{ r.sentiment or 'neutral' }}">{% if r.emotion %}{{ r.emotion|capitalize }}{% endif %}{% if r.emotion and r.sentiment %} · {% endif %}{% if r.sentiment %}{{ r.sentiment|capitalize }}{% endif %}</span>{% endif %}
                                         <span class="review-date">{{ r.review_date.strftime('%b %d, %Y') }}</span>
                                     </div>
                                 </div>
 
-                                {% if r.review_text %}
                                 <p class="review-body">{{ r.review_text }}</p>
-                                {% else %}
-                                <p class="review-body empty">No written review — just rated the book.</p>
-                                {% endif %}
 
                                 {% if "user_id" in session and session["user_id"] == r.user_id %}
                                 <div class="delete-review-row">
