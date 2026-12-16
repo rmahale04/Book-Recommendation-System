@@ -451,6 +451,84 @@
         {% endif %}
 
 
+        {% if most_searched_books %}
+            <div class="recommendations-section">
+                <h2 class="section-header">🔍 Most Searched Books</h2>
+                <div class="scroll-wrapper">
+                    <button class="scroll-arrow left" onclick="scrollContainer(this, 'left')">‹</button>
+                    <div class="books-container" onscroll="updateArrows(this)">
+                        {% for book in most_searched_books %}
+                        <a href="{{ url_for('book_details', book_id=book.book_id) }}" class="book-card">
+                            <div class="book-cover-container">
+                                <img src="{{ book.cover_image_url or url_for('static', filename='images/no_cover.png') }}"
+                                     alt="{{ book.title }}"
+                                     class="book-cover">
+                                <div class="book-rating-badge">🔍 {{ book.search_count }} search{{ '' if book.search_count == 1 else 'es' }}</div>
+                            </div>
+                            <div class="book-info">
+                                <div class="book-title">{{ book.title }}</div>
+                                <div class="book-author">{{ book.author or 'Unknown Author' }}</div>
+                            </div>
+                        </a>
+                        {% endfor %}
+                    </div>
+                    <button class="scroll-arrow right" onclick="scrollContainer(this, 'right')">›</button>
+                </div>
+            </div>
+        {% endif %}
+
+        {% if most_viewed_books %}
+            <div class="recommendations-section">
+                <h2 class="section-header">👁️ Most Viewed Books</h2>
+                <div class="scroll-wrapper">
+                    <button class="scroll-arrow left" onclick="scrollContainer(this, 'left')">‹</button>
+                    <div class="books-container" onscroll="updateArrows(this)">
+                        {% for book in most_viewed_books %}
+                        <a href="{{ url_for('book_details', book_id=book.book_id) }}" class="book-card">
+                            <div class="book-cover-container">
+                                <img src="{{ book.cover_image_url or url_for('static', filename='images/no_cover.png') }}"
+                                     alt="{{ book.title }}"
+                                     class="book-cover">
+                                <div class="book-rating-badge">👁️ {{ book.view_count }} view{{ '' if book.view_count == 1 else 's' }}</div>
+                            </div>
+                            <div class="book-info">
+                                <div class="book-title">{{ book.title }}</div>
+                                <div class="book-author">{{ book.author or 'Unknown Author' }}</div>
+                            </div>
+                        </a>
+                        {% endfor %}
+                    </div>
+                    <button class="scroll-arrow right" onclick="scrollContainer(this, 'right')">›</button>
+                </div>
+            </div>
+        {% endif %}
+
+        {% if most_loved_books %}
+            <div class="recommendations-section">
+                <h2 class="section-header">❤️ Most Loved Books</h2>
+                <div class="scroll-wrapper">
+                    <button class="scroll-arrow left" onclick="scrollContainer(this, 'left')">‹</button>
+                    <div class="books-container" onscroll="updateArrows(this)">
+                        {% for book in most_loved_books %}
+                        <a href="{{ url_for('book_details', book_id=book.book_id) }}" class="book-card">
+                            <div class="book-cover-container">
+                                <img src="{{ book.cover_image_url or url_for('static', filename='images/no_cover.png') }}"
+                                     alt="{{ book.title }}"
+                                     class="book-cover">
+                                <div class="book-rating-badge">❤️ {{ book.loved_count }} loved · ⭐ {{ book.avg_rating }}</div>
+                            </div>
+                            <div class="book-info">
+                                <div class="book-title">{{ book.title }}</div>
+                                <div class="book-author">{{ book.author or 'Unknown Author' }}</div>
+                            </div>
+                        </a>
+                        {% endfor %}
+                    </div>
+                    <button class="scroll-arrow right" onclick="scrollContainer(this, 'right')">›</button>
+                </div>
+            </div>
+        {% endif %}
+
         {% if search_books %}
             <div class="recommendations-section">
                 <h2 class="section-header">Based on Your Searches</h2>
@@ -580,7 +658,7 @@
     </div>
     {% endif %}
 
-    {% if not continue_books and not top_rated_books and not search_books and not genre_books and not friends_books and not author_books and not hybrid_books %}
+    {% if not continue_books and not trending_books and not popular_books and not most_searched_books and not most_viewed_books and not most_loved_books and not search_books and not genre_books and not friends_books and not author_books and not hybrid_books %}
             <div class="empty-state">
                 No recommendations yet. Start exploring books to unlock smart suggestions!
             </div>
