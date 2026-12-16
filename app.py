@@ -3290,6 +3290,93 @@ def recommendations():
             break
 
 
+    # --- 9 Most Searched Books (all users) ---
+    # user_search_history stores free text, not book ids, so we count how often each
+    # distinct query was searched, then credit every book whose title contains it.
+    # Queries under 3 characters are ignored (they would match almost every title).
+    cursor.execute("""
+        SELECT
+            b.book_id,
+            b.title,
+            a.name AS author,
+            b.cover_image_url,
+            SUM(q.cnt) AS search_count
+        FROM (
+            SELECT LOWER(TRIM(search_query)) AS q, COUNT(*) AS cnt
+            FROM user_search_history
+            WHERE search_query IS NOT NULL
+              AND CHAR_LENGTH(TRIM(search_query)) >= 3
+            GROUP BY LOWER(TRIM(search_query))
+        ) q
+        JOIN books b ON LOWER(b.title) LIKE CONCAT('%', q.q, '%')
+        LEFT JOIN authors a ON b.author_id = a.author_id
+        GROUP BY b.book_id, b.title, a.name, b.cover_image_url
+        ORDER BY search_count DESC, b.title ASC
+        LIMIT 10
+    """)
+    most_searched_books = cursor.fetchall()
+
+    # --- 10 Most Viewed Books (all users) ---
+    # Pure page-view count (every visit to a book page is one row in user_book_views).
+    cursor.execute("""
+        SELECT
+            b.book_id,
+            b.title,
+            a.name AS author,
+            b.cover_image_url,
+            COUNT(*) AS view_count,
+            COUNT(DISTINCT ubv.user_id) AS viewer_count
+        FROM user_book_views ubv
+        JOIN books b ON ubv.book_id = b.book_id
+        LEFT JOIN authors a ON b.author_id = a.author_id
+        GROUP BY b.book_id, b.title, a.name, b.cover_image_url
+        ORDER BY view_count DESC, b.title ASC
+        LIMIT 10
+    """)
+    most_viewed_books = cursor.fetchall()
+
+    # --- 11 Most Loved Books (all users) ---
+    # There is no separate "like" button, so "loved" = rated 4 or 5 stars.
+    # Ranking uses a WEIGHTED rating (Bayesian average, same idea as IMDb's Top 250):
+    #     weighted = v/(v+m) * R  +  m/(v+m) * C
+    #   R = this book's average rating, v = its number of ratings,
+    #   C = average rating across ALL books,
+    #   m = how many ratings a book needs before we trust its own average.
+    # So 100 ratings averaging 4.8 beats 3 ratings averaging 5.0.
+    # m adapts to your data: the average number of ratings per book, kept between 10 and 50.
+    cursor.execute("""
+        SELECT AVG(ratings) AS global_avg,
+               COUNT(*) / NULLIF(COUNT(DISTINCT book_id), 0) AS avg_votes
+        FROM reviews
+        WHERE ratings IS NOT NULL
+    """)
+    stats = cursor.fetchone() or {}
+    global_avg = float(stats.get("global_avg") or 0)
+    m = min(50.0, max(10.0, float(stats.get("avg_votes") or 0)))
+
+    cursor.execute("""
+        SELECT
+            b.book_id,
+            b.title,
+            a.name AS author,
+            b.cover_image_url,
+            ROUND(AVG(r.ratings), 1) AS avg_rating,
+            COUNT(*) AS review_count,
+            SUM(CASE WHEN r.ratings >= 4 THEN 1 ELSE 0 END) AS loved_count,
+            (COUNT(*) / (COUNT(*) + %s)) * AVG(r.ratings)
+              + (%s / (COUNT(*) + %s)) * %s AS weighted_rating
+        FROM reviews r
+        JOIN books b ON r.book_id = b.book_id
+        LEFT JOIN authors a ON b.author_id = a.author_id
+        WHERE r.ratings IS NOT NULL
+        GROUP BY b.book_id, b.title, a.name, b.cover_image_url
+        HAVING AVG(r.ratings) >= 4
+        ORDER BY weighted_rating DESC, review_count DESC, b.title ASC
+        LIMIT 10
+    """, (m, m, m, global_avg))
+    most_loved_books = cursor.fetchall()
+
+
     # --- Hybrid recommendations: content-based + collaborative filtering ---
     hybrid_books = get_hybrid_recommendations(
         session["user_id"], cursor, limit=15
@@ -3310,6 +3397,9 @@ def recommendations():
         hybrid_books=hybrid_books,
         popular_books=popular_books,
         trending_books=trending_books,
+        most_searched_books=most_searched_books,
+        most_viewed_books=most_viewed_books,
+        most_loved_books=most_loved_books,
         active_page="recommendations"
     )
 
