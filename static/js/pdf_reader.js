@@ -1355,6 +1355,12 @@ document.addEventListener("DOMContentLoaded", () => {
         updateAudioButtons();
     });
 
+    // Keep the current narration position while a reader views the summary.
+    // Resume remains the reader's choice; opening a summary never starts audio.
+    document.addEventListener("readnext:summary-open", () => {
+        if (audioActive && !audioPaused) audioPause.click();
+    });
+
     audioStop.addEventListener("click", stopAudio);
 
     audioBackward.addEventListener("click", () => skipAudio(-15));
