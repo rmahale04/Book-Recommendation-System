@@ -32,8 +32,10 @@ from googleapiclient.http import MediaIoBaseDownload
 from googleapiclient.errors import HttpError
 from review_sentiment import add_sentiment
 
+
 app = Flask(__name__)
-os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = r"D:\netra college\sem 9\Book-Recommendation-System\secrets\readnext-pdf-reader-4bc11c49c9fd.json"
+# os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = r"D:\netra college\sem 9\Book-Recommendation-System\secrets\readnext-pdf-reader-4bc11c49c9fd.json"
+os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = r"C:\Users\RUSHANG MAHALE\Desktop\Ruchita\sem7\Book-Recommendation-System\secrets\readnext-pdf-reader-4bc11c49c9fd.json"
 app.secret_key = "NextRead_2025_LoginKey!"
 
 
@@ -50,22 +52,22 @@ def upload_too_large(e):
 # =========================
 
 # netra
-db_config = {
-    "host": "localhost",
-    "port": 3306,
-    "user": "root",
-    "password": "Netra@432",
-    "database": "books_db1"
-}
-
-# ruchita
 # db_config = {
 #     "host": "localhost",
-#     "port": 3307,
+#     "port": 3306,
 #     "user": "root",
-#     "password": "",
+#     "password": "Netra@432",
 #     "database": "books_db1"
 # }
+
+# ruchita
+db_config = {
+    "host": "localhost",
+    "port": 3307,
+    "user": "root",
+    "password": "",
+    "database": "books_db1"
+}
 
 def get_db_connection():
     return mysql.connector.connect(**db_config)
@@ -301,7 +303,7 @@ def select_interests():
 
 
 # -------------------------
-# Admin dashboard (keeps original logic)
+# Admin dashboard 
 # -------------------------
 @app.route("/admin_dashboard")
 def admin_dashboard():
@@ -965,11 +967,11 @@ def delete_series(series_id):
     return redirect(url_for("admin_dashboard"))
 
 
-
-
 # -------------------------
-# Home
+# Reader side
 # -------------------------
+
+# Home page
 @app.route("/home")
 def home():
     if "user_id" in session:
@@ -980,9 +982,8 @@ def home():
         flash("Please log in first.")
         return redirect(url_for("login"))
 
-# -------------------------
+
 # Scan a book cover (OCR) - called from the home page via fetch()
-# -------------------------
 @app.route("/api/scan_cover", methods=["POST"])
 def scan_cover():
     if "user_id" not in session:
@@ -1025,9 +1026,8 @@ def scan_cover():
     )
 
 
-# -------------------------
+
 # Books listing & search
-# -------------------------
 @app.route("/books")
 def view_books():
     search_query = request.args.get("q", "").strip()
@@ -1407,9 +1407,20 @@ def view_books():
 #         all_genres=all_genres
 #     )
 
-# -------------------------
+
+# ReadNext book summaries (v3-full: includes the ending in the detailed version).
+def fetch_book_summary(cursor, book_id):
+    cursor.execute("""
+        SELECT short_summary, detailed_summary
+        FROM book_summaries
+        WHERE book_id = %s AND source = 'pdf' AND prompt_version = 'v3-full'
+          AND CHAR_LENGTH(TRIM(short_summary)) > 0
+          AND CHAR_LENGTH(TRIM(detailed_summary)) > 0
+    """, (book_id,))
+    return cursor.fetchone()
+
+
 # Book detail
-# -------------------------
 @app.route("/book/<int:book_id>")
 def book_details(book_id):
     conn = get_db_connection()
@@ -1417,7 +1428,7 @@ def book_details(book_id):
 
     # --- Book details ---
     cursor.execute("""
-        SELECT b.book_id, b.author_id, b.title, a.name AS author, s.name AS series,
+        SELECT b.book_id, b.author_id, b.title, b.book_type, a.name AS author, s.name AS series,
                b.published_year, b.cover_image_url, b.language, b.description,b.buy_link,b.playlist_link,b.page_count,
                GROUP_CONCAT(DISTINCT g.genre_name SEPARATOR ', ') AS genres
         FROM books b
@@ -1597,6 +1608,8 @@ def book_details(book_id):
     """, (book_id,))
     book_pdf = cursor.fetchone()
 
+    summary = fetch_book_summary(cursor, book_id) if book_pdf else None
+
     cursor.close()
     conn.close()
 
@@ -1604,6 +1617,7 @@ def book_details(book_id):
         "book_details.html",
         book=book,
         book_pdf=book_pdf,
+        summary=summary,
         shelves=shelves,
         avg_rating=avg_rating,
         total_reviews=total_reviews,
@@ -1616,9 +1630,8 @@ def book_details(book_id):
     )
 
 
-# -------------------------
+
 # PDF Reader
-# -------------------------
 @app.route("/read/<int:book_id>")
 def read_pdf(book_id):
     if "user_id" not in session:
@@ -1631,7 +1644,7 @@ def read_pdf(book_id):
     try:
         # Get book details and author
         cursor.execute("""
-            SELECT b.book_id, b.title, b.page_count,
+            SELECT b.book_id, b.title, b.book_type, b.page_count,
                    a.name AS author
             FROM books b
             LEFT JOIN authors a ON b.author_id = a.author_id
@@ -1673,9 +1686,12 @@ def read_pdf(book_id):
         # is blocked by Google Drive CORS or permissions.
         pdf_url = url_for("serve_book_pdf", book_id=book_id)
 
+        summary = fetch_book_summary(cursor, book_id)
+
         return render_template(
             "pdf_reader.html",
             book=book,
+            summary=summary,
             pdf_url=pdf_url,
             initial_page=initial_page,
             progress_api_url=url_for(
@@ -1688,9 +1704,8 @@ def read_pdf(book_id):
         conn.close()
 
 
-# -------------------------
+
 # Serve PDF from Google Drive
-# -------------------------
 @app.route("/pdf/<int:book_id>")
 def serve_book_pdf(book_id):
     if "user_id" not in session:
@@ -1890,10 +1905,9 @@ def add_to_shelf(book_id):
         "shelf_id": shelf_id
     })
 
-# -------------------------
+
 # Followers / Following management
 # (original logic preserved; duplicates commented later)
-# -------------------------
 @app.route('/followers')
 def followers_page():
     current_user = session.get('user_id')
@@ -2044,7 +2058,7 @@ def follow_back(user_id):
 #     # redirect to user's username-specific profile
 #     return redirect(url_for("profile_by_username", username=session["username"]))
 
-
+# Profile management
 @app.route('/profile/<username>')
 def profile_by_username(username):
     conn = get_db_connection()
@@ -2223,9 +2237,8 @@ def remove_from_shelf(shelf_id, book_id):
     return redirect(url_for("profile_root"))
 
     
-# -------------------------
+
 # Library route (username based)
-# -------------------------
 @app.route('/library/<username>')
 def library_by_username(username):
     conn = get_db_connection()
@@ -2454,9 +2467,8 @@ def user_library(user_id):
 #     return redirect(url_for("book_detail", book_id=book_id))
 
 
-# -------------------------
+
 # Edit profile (only owner can edit)
-# -------------------------
 @app.route('/edit_profile/<username>', methods=['GET', 'POST'])
 def edit_profile(username):
     # require login
@@ -2528,9 +2540,7 @@ def edit_profile(username):
     conn.close()
     return render_template('edit_profile.html', user=user, errors=errors)
 
-# -------------------------
 # Change password (logged-in user)
-# -------------------------
 @app.route('/change_password', methods=['GET', 'POST'])
 def change_password():
     if 'user_id' not in session:
@@ -2577,9 +2587,8 @@ def change_password():
     return render_template('change_password.html', errors=errors)
 
 
-# -------------------------
+
 # Forgot password (mock)
-# -------------------------
 @app.route('/forgot_password', methods=['GET', 'POST'])
 def forgot_password():
     message = None
@@ -2609,9 +2618,8 @@ def forgot_password():
     return render_template('forgot_password.html', errors=errors)
 
 
-# -------------------------
+
 # Reset password (mock; replace with token-based in production)
-# -------------------------
 @app.route('/reset_password/<username>', methods=['GET', 'POST'])
 def reset_password(username):
     errors = {}
@@ -2648,9 +2656,8 @@ def reset_password(username):
     return render_template('reset_password.html', username=username, errors=errors)
 
 
-# -------------------------
+
 # Edit interests (owner only)
-# -------------------------
 @app.route('/edit_interests/<username>', methods=['GET', 'POST'])
 def edit_interests(username):
     if 'username' not in session or session['username'] != username:
