@@ -612,6 +612,8 @@
             .cover-wrap { max-width: 260px; margin: 0 auto; }
         }
     </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/book_summary.css') }}">
+    <script src="{{ url_for('static', filename='js/book_summary.js') }}" defer></script>
 </head>
 <body>
 
@@ -632,6 +634,13 @@
                             <span class="material-symbols-outlined">menu_book</span>
                             Read PDF
                         </a>
+                    {% endif %}
+
+                    {% if summary and summary.short_summary and summary.detailed_summary %}
+                        <button type="button" class="btn-outline" data-summary-open aria-haspopup="dialog" aria-controls="rnSummaryDialog">
+                            <span class="material-symbols-outlined" aria-hidden="true">description</span>
+                            View Summary
+                        </button>
                     {% endif %}
 
                     {% if book.buy_link %}
@@ -931,5 +940,6 @@
             setTimeout(() => toast.remove(), 2000);
         }
     </script>
+    {% include "book_summary.html" %}
 </body>
 </html>
