@@ -1,0 +1,65 @@
+{% if summary and summary.short_summary and summary.detailed_summary %}
+<dialog class="rn-summary" 
+    id="rnSummaryDialog" 
+    aria-labelledby="rnSummaryTitle"
+    data-academic="{{ 'true' if book.book_type == 'Academic' else 'false' }}">
+    <div class="rn-summary-shell">
+        <header class="rn-summary-heading">
+            <div>
+                <h2 id="rnSummaryTitle">Book Summary</h2>
+                <p class="rn-summary-subtitle">{{ book.title }}</p>
+            </div>
+            <button type="button" class="rn-summary-close" data-summary-close aria-label="Close summary" autofocus>&times;</button>
+        </header>
+        <p class="rn-summary-label">AI-generated using Gemini · May contain inaccuracies</p>
+
+        <div class="rn-summary-tabs" role="group" aria-label="Summary type">
+            <button type="button" data-summary-quick aria-pressed="true">Quick Summary</button>
+            <button type="button" data-summary-detailed aria-pressed="false">Detailed Summary</button>
+        </div>
+
+        <div class="rn-summary-content">
+            <section data-summary-quick-panel>
+                <!-- <h3 class="rn-summary-section-title">Spoiler-free overview</h3> -->
+                 <h3 class="rn-summary-section-title">
+                    {% if book.book_type == 'Academic' %}
+                        Overview
+                    {% else %}
+                        Spoiler-free overview
+                    {% endif %}
+                </h3>
+                <p class="rn-summary-copy">{{ summary.short_summary }}</p>
+            </section>
+
+            <section data-summary-warning hidden>
+                <div class="rn-summary-warning">
+                    <h3>Warning: spoilers ahead</h3>
+                    <p>The detailed summary includes major revelations and the ending. Continue only if you want to know what happens.</p>
+                    <div class="rn-summary-warning-actions">
+                        <button type="button" data-summary-back>Go back</button>
+                        <button type="button" data-summary-confirm>Reveal detailed summary</button>
+                    </div>
+                </div>
+            </section>
+
+            <section data-summary-detailed-panel hidden>
+                <!-- <div class="rn-summary-detailed-meta">Contains spoilers · {{ (summary.detailed_summary.split()|length / 200)|round(0, 'ceil')|int }} min read</div> -->
+                <div class="rn-summary-detailed-meta">
+                    {% if book.book_type != 'Academic' %}
+                        Contains spoilers ·
+                    {% endif %}
+                    {{ (summary.detailed_summary.split()|length / 200)|round(0, 'ceil')|int }} min read
+                </div>
+                {% for paragraph in summary.detailed_summary.split('\n\n') %}
+                    {% if paragraph.strip() %}
+                        <p class="rn-summary-copy">{{ paragraph }}</p>
+                    {% endif %}
+                {% endfor %}
+            </section>
+        </div>
+        <footer class="rn-summary-footer">
+            <button type="button" data-summary-close>Close</button>
+        </footer>
+    </div>
+</dialog>
+{% endif %}
