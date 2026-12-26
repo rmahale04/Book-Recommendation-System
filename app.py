@@ -177,7 +177,7 @@ def register():
 
             # new user data insert 
             cursor.execute(
-                "INSERT INTO users (first_name, last_name, username, email, password_hash) VALUES (%s, %s, %s, %s, %s)",
+                "insert INTO users (first_name, last_name, username, email, password_hash) VALUES (%s, %s, %s, %s, %s)",
                 (form_data["first_name"], form_data["last_name"], form_data["username"], form_data["email"], hashed_pw)
             )
            
@@ -186,7 +186,7 @@ def register():
 
             # default shelves create
             cursor.execute("""
-                INSERT INTO shelves (user_id, name, is_default) VALUES
+                insert INTO shelves (user_id, name, is_default) VALUES
                 (%s, 'Currently Reading', TRUE),
                 (%s, 'Read', TRUE),
                 (%s, 'Want To Read', TRUE)
@@ -267,7 +267,7 @@ def select_interests():
 
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
-    cursor.execute("SELECT genre_id, genre_name FROM genres")
+    cursor.execute("select genre_id, genre_name from genres")
     genres = cursor.fetchall()
 
     if request.method == "POST":
@@ -404,7 +404,7 @@ def admin_add_book():
             # insert data in book_genres
             for genre_id in selected_genres:
                 cursor.execute("""
-                    INSERT INTO book_genres (book_id, genre_id)
+                    insert INTO book_genres (book_id, genre_id)
                     VALUES (%s, %s)
                 """, (book_id, genre_id))
 
@@ -610,13 +610,13 @@ def delete_author(author_id):
     try:
         # remove author reference from books
         cursor.execute(
-            "UPDATE books SET author_id=NULL WHERE author_id=%s",
+            "UPDATE books SET author_id=NULL where author_id=%s",
             (author_id,)
         )
 
         # delete author
         cursor.execute(
-            "DELETE FROM authors WHERE author_id=%s",
+            "delete from authors where author_id=%s",
             (author_id,)
         )
 
@@ -691,7 +691,7 @@ def edit_author(author_id):
             flash("Error updating author.")
 
     # GET request → fetch author
-    cursor.execute("SELECT * FROM authors WHERE author_id=%s", (author_id,))
+    cursor.execute("select * from authors where author_id=%s", (author_id,))
     author = cursor.fetchone()
 
     cursor.close()
@@ -714,7 +714,7 @@ def admin_add_genre():
 
         # duplicate checking of genres
         cursor.execute(
-            "SELECT genre_id FROM genres WHERE LOWER(genre_name) = LOWER(%s)",
+            "select genre_id from genres where LOWER(genre_name) = LOWER(%s)",
             (genre_name,)
         )
         if cursor.fetchone():
@@ -776,18 +776,14 @@ def edit_genre(genre_id):
                     """, (existing_id, genre_id))
 
                     # delete old genre
-                    cursor.execute("DELETE FROM genres WHERE genre_id=%s", (genre_id,))
+                    cursor.execute("delete from genres where genre_id=%s", (genre_id,))
 
                     conn.commit()
                     flash("Genre merged successfully.")
 
             else:
-                # ✅ normal update
-                cursor.execute("""
-                    UPDATE genres 
-                    SET genre_name=%s 
-                    WHERE genre_id=%s
-                """, (new_name, genre_id))
+                # normal update
+                cursor.execute("update genres set genre_name=%s where genre_id=%s", (new_name, genre_id))
 
                 conn.commit()
                 flash("Genre updated successfully.")
@@ -800,7 +796,7 @@ def edit_genre(genre_id):
             flash("Error updating genre.")
 
     # GET request
-    cursor.execute("SELECT * FROM genres WHERE genre_id=%s", (genre_id,))
+    cursor.execute("select * from genres where genre_id=%s", (genre_id,))
     genre = cursor.fetchone()
 
     cursor.close()
@@ -819,21 +815,18 @@ def delete_genre(genre_id):
     cursor = conn.cursor()
 
     try:
-        # 1️⃣ Remove genre from book_genres
+        # remove genre from book_genres
+        cursor.execute("delete from book_genres where genre_id=%s", (genre_id,))
+
+        # remove genre from user_genres (IMPORTANT)
         cursor.execute(
-            "DELETE FROM book_genres WHERE genre_id=%s",
+            "delete from user_genres where genre_id=%s",
             (genre_id,)
         )
 
-        # 2️⃣ Remove genre from user_genres (IMPORTANT)
+        # delete genre
         cursor.execute(
-            "DELETE FROM user_genres WHERE genre_id=%s",
-            (genre_id,)
-        )
-
-        # 3️⃣ Delete genre
-        cursor.execute(
-            "DELETE FROM genres WHERE genre_id=%s",
+            "delete from genres where genre_id=%s",
             (genre_id,)
         )
 
@@ -842,7 +835,7 @@ def delete_genre(genre_id):
 
     except Exception as e:
         conn.rollback()
-        print("DELETE GENRE ERROR:", e)   # 🔥 for debugging
+        print("DELETE GENRE ERROR:", e)   #just for debugging
         flash("Error deleting genre.")
 
     finally:
@@ -869,14 +862,14 @@ def admin_add_series():
 
         # Duplicate check
         cursor.execute(
-            "SELECT series_id FROM series WHERE LOWER(name) = LOWER(%s)",
+            "select series_id from series where LOWER(name) = LOWER(%s)",
             (name,)
         )
         if cursor.fetchone():
             flash("Series already exists!", "warning")
         else:
             cursor.execute(
-                "INSERT INTO series (name, description) VALUES (%s, %s)",
+                "insert into series (name, description) values (%s, %s)",
                 (name, description)
             )
             conn.commit()
@@ -901,7 +894,7 @@ def edit_series(series_id):
     cursor = conn.cursor(dictionary=True)
 
     # Fetch series
-    cursor.execute("SELECT * FROM series WHERE series_id = %s", (series_id,))
+    cursor.execute("select * from series where series_id = %s", (series_id,))
     series = cursor.fetchone()
 
     if not series:
@@ -914,8 +907,8 @@ def edit_series(series_id):
 
         # Check duplicate name (except itself)
         cursor.execute("""
-            SELECT series_id FROM series
-            WHERE LOWER(name) = LOWER(%s)
+            select series_id from series
+            where LOWER(name) = LOWER(%s)
             AND series_id != %s
         """, (name, series_id))
 
@@ -946,7 +939,7 @@ def delete_series(series_id):
     cursor = conn.cursor()
 
     try:
-        cursor.execute("DELETE FROM series WHERE series_id = %s", (series_id,))
+        cursor.execute("delete from series where series_id = %s", (series_id,))
         conn.commit()
         flash("Series deleted successfully!", "success")
     except:
@@ -989,7 +982,7 @@ def scan_cover():
         return jsonify(error="Please upload a PNG, JPG or WEBP image."), 400
 
     try:
-        # Image is read straight from memory - nothing is saved to disk
+        # img read directly from memory - nothing is saved to disk
         ocr_text = extract_text(file.stream)
 
         conn = get_db_connection()
@@ -1038,7 +1031,7 @@ def view_books():
     # Save search history
     if "user_id" in session and search_query:
         cursor.execute(
-            "INSERT INTO user_search_history (user_id, search_query) VALUES (%s, %s)",
+            "insert into user_search_history (user_id, search_query) values (%s, %s)",
             (session["user_id"], search_query)
         )
         conn.commit()
@@ -1061,12 +1054,12 @@ def view_books():
         LEFT JOIN book_genres bg ON b.book_id = bg.book_id
         LEFT JOIN genres g ON bg.genre_id = g.genre_id
         LEFT JOIN reviews r ON b.book_id = r.book_id
-        WHERE 1=1
+        where 1=1
     """
 
     params = []
 
-    # 🔍 SEARCH + SOUNDEX
+    # search + soundex
     if search_query:
         query += """
             AND (
@@ -1096,7 +1089,7 @@ def view_books():
     #         year_to = int(year_to)
 
     #         if year_from > year_to:
-    #             flash("Published year 'From' cannot be greater than 'To'.", "warning")
+    #             flash("Published year 'from' cannot be greater than 'To'.", "warning")
     #         else:
     #             base_query += " AND b.published_year BETWEEN %s AND %s"
     #             params.extend([year_from, year_to])
@@ -1118,12 +1111,12 @@ def view_books():
         query += " AND b.published_year BETWEEN %s AND %s"
         params.extend([end, start])  # smaller first
 
-    #  Language filter
+    #  language filter
     if language:
         query += " AND b.language = %s"
         params.append(language)
 
-    # Genre filter (multi-select)
+    # genre filter (multi-select)
     if genres:
         placeholders = ",".join(["%s"] * len(genres))
         query += f" AND g.genre_name IN ({placeholders})"
@@ -1134,15 +1127,15 @@ def view_books():
         query += " AND a.gender = %s"
         params.append(author_gender)
 
-    # GROUP BY always required because of AVG()
-    query += " GROUP BY b.book_id"
+    # group by always required because of average func
+    query += " group by b.book_id"
 
-    # Rating filter
+    # rating filter
     if rating:
         query += " HAVING AVG(r.ratings) >= %s"
         params.append(rating)
 
-    # Sorting
+    # sorting
     if sort == "rating_desc":
         query += " ORDER BY avg_rating DESC"
     elif sort == "year_desc":
@@ -1155,18 +1148,18 @@ def view_books():
     cursor.execute(query, params)
     books = cursor.fetchall()
 
-    # 🔮 Suggestion logic (unchanged)
+    # suggestion logic
     suggestion = None
     if search_query:
         candidate_strings = set()
 
-        cursor.execute("SELECT DISTINCT name FROM authors")
+        cursor.execute("select distinct name from authors")
         candidate_strings.update(row["name"] for row in cursor.fetchall())
 
-        cursor.execute("SELECT DISTINCT title FROM books")
+        cursor.execute("select distinct title from books")
         candidate_strings.update(row["title"] for row in cursor.fetchall())
 
-        cursor.execute("SELECT DISTINCT genre_name FROM genres")
+        cursor.execute("select distinct genre_name from genres")
         candidate_strings.update(row["genre_name"] for row in cursor.fetchall())
 
         best_match = None
@@ -1180,11 +1173,11 @@ def view_books():
         if best_score >= 0.65 and search_query.lower() != best_match.lower():
             suggestion = best_match
 
-    # Auto-correct search if no results found
+    # auto correct search if no results found
     if not books and suggestion:
         search_query = suggestion
 
-        # Rebuild params for corrected search
+        # rebuild params for corrected search
         params = []
         like = f"%{search_query}%"
 
@@ -1198,14 +1191,14 @@ def view_books():
 
 
 
-    # All genres for filter UI
-    cursor.execute("SELECT genre_name FROM genres ORDER BY genre_name")
+    # all genres for filter UI
+    cursor.execute("select genre_name from genres ORDER BY genre_name")
     all_genres = [row["genre_name"] for row in cursor.fetchall()]
     
     cursor.execute("""
-        SELECT MIN(published_year) AS min_year, MAX(published_year) AS max_year
-        FROM books
-        WHERE published_year IS NOT NULL
+        select MIN(published_year) AS min_year, MAX(published_year) AS max_year
+        from books
+        where published_year IS NOT NULL
     """)
     year_data = cursor.fetchone()
 
@@ -1259,13 +1252,13 @@ def view_books():
 #     # Save search history
 #     if "user_id" in session and search_query:
 #         cursor.execute(
-#             "INSERT INTO user_search_history (user_id, search_query) VALUES (%s, %s)",
+#             "insert INTO user_search_history (user_id, search_query) VALUES (%s, %s)",
 #             (session["user_id"], search_query)
 #         )
 #         conn.commit()
 
 #     base_query = """
-#         SELECT 
+#         select 
 #             b.book_id, 
 #             b.title, 
 #             a.name AS author, 
@@ -1276,19 +1269,19 @@ def view_books():
 #             b.description,
 #             ROUND(AVG(r.ratings),1) AS avg_rating,
 #             GROUP_CONCAT(DISTINCT g.genre_name SEPARATOR ', ') AS genres
-#         FROM books b
-#         LEFT JOIN authors a ON b.author_id = a.author_id
-#         LEFT JOIN series s ON b.series_id = s.series_id
-#         LEFT JOIN book_genres bg ON b.book_id = bg.book_id
-#         LEFT JOIN genres g ON bg.genre_id = g.genre_id
-#         LEFT JOIN reviews r ON b.book_id = r.book_id
-#         WHERE 1=1
+#         from books b
+#         left join authors a ON b.author_id = a.author_id
+#         left join series s ON b.series_id = s.series_id
+#         left join book_genres bg ON b.book_id = bg.book_id
+#         left join genres g ON bg.genre_id = g.genre_id
+#         left join reviews r ON b.book_id = r.book_id
+#         where 1=1
 #     """
 
 #     params = []
 #     if search_query:
 #         base_query += """
-#             WHERE 
+#             where 
 #                 b.title LIKE %s OR 
 #                 a.name LIKE %s OR 
 #                 s.name LIKE %s OR 
@@ -1331,7 +1324,7 @@ def view_books():
 #         base_query += " HAVING AVG(r.ratings) >= %s"
 #         params.append(rating)
 #     else:
-#         base_query += " GROUP BY b.book_id"
+#         base_query += " group by b.book_id"
 
 #     # Sorting
 #     if sort == "rating_desc":
@@ -1346,7 +1339,7 @@ def view_books():
 
 
 #     # base_query += """
-#     #     GROUP BY b.book_id
+#     #     group by b.book_id
 #     #     ORDER BY b.title
 #     # """
 
@@ -1361,13 +1354,13 @@ def view_books():
 #         candidate_strings = set()
 
 #         # fetch possible meaningful values
-#         cursor.execute("SELECT DISTINCT name FROM authors")
+#         cursor.execute("select DISTINCT name from authors")
 #         candidate_strings.update(row["name"] for row in cursor.fetchall())
 
-#         cursor.execute("SELECT DISTINCT title FROM books")
+#         cursor.execute("select DISTINCT title from books")
 #         candidate_strings.update(row["title"] for row in cursor.fetchall())
 
-#         cursor.execute("SELECT DISTINCT genre_name FROM genres")
+#         cursor.execute("select DISTINCT genre_name from genres")
 #         candidate_strings.update(row["genre_name"] for row in cursor.fetchall())
 
 #         best_match = None
@@ -1384,7 +1377,7 @@ def view_books():
 #             suggestion = best_match
 
 #     # All genres for filter UI
-#     cursor.execute("SELECT genre_name FROM genres ORDER BY genre_name")
+#     cursor.execute("select genre_name from genres ORDER BY genre_name")
 #     all_genres = [row["genre_name"] for row in cursor.fetchall()]
 
 #     cursor.close()
@@ -1402,16 +1395,16 @@ def view_books():
 # ReadNext book summaries (v3-full: includes the ending in the detailed version).
 def fetch_book_summary(cursor, book_id):
     cursor.execute("""
-        SELECT short_summary, detailed_summary
-        FROM book_summaries
-        WHERE book_id = %s AND source = 'pdf' AND prompt_version = 'v3-full'
+        select short_summary, detailed_summary
+        from book_summaries
+        where book_id = %s AND source = 'pdf' AND prompt_version = 'v3-full'
           AND CHAR_LENGTH(TRIM(short_summary)) > 0
           AND CHAR_LENGTH(TRIM(detailed_summary)) > 0
     """, (book_id,))
     return cursor.fetchone()
 
 
-# Book detail
+# book details
 @app.route("/book/<int:book_id>")
 def book_details(book_id):
     conn = get_db_connection()
@@ -1419,16 +1412,16 @@ def book_details(book_id):
 
     # --- Book details ---
     cursor.execute("""
-        SELECT b.book_id, b.author_id, b.title, b.book_type, a.name AS author, s.name AS series,
+        select b.book_id, b.author_id, b.title, b.book_type, a.name AS author, s.name AS series,
                b.published_year, b.cover_image_url, b.language, b.description,b.buy_link,b.playlist_link,b.page_count,
                GROUP_CONCAT(DISTINCT g.genre_name SEPARATOR ', ') AS genres
-        FROM books b
-        LEFT JOIN authors a ON b.author_id = a.author_id
-        LEFT JOIN series s ON b.series_id = s.series_id
-        LEFT JOIN book_genres bg ON b.book_id = bg.book_id
-        LEFT JOIN genres g ON bg.genre_id = g.genre_id
-        WHERE b.book_id = %s
-        GROUP BY b.book_id
+        from books b
+        left join authors a ON b.author_id = a.author_id
+        left join series s ON b.series_id = s.series_id
+        left join book_genres bg ON b.book_id = bg.book_id
+        left join genres g ON bg.genre_id = g.genre_id
+        where b.book_id = %s
+        group by b.book_id
     """, (book_id,))
     book = cursor.fetchone()
 
@@ -1438,55 +1431,55 @@ def book_details(book_id):
         flash("Book not found.", "error")
         return redirect(url_for("view_books"))
 
-    # --- Save book view (Continue Browsing) ---
+    # save book view (continue Browsing)
     if "user_id" in session:
         cursor.execute("""
-            INSERT INTO user_book_views (user_id, book_id)
+            insert into user_book_views (user_id, book_id)
             VALUES (%s, %s)
         """, (session["user_id"], book_id))
-        conn.commit()  # ✅ REQUIRED
+        conn.commit()
 
-    # --- Shelves ---
+    # shelves 
     shelves = []
     if "user_id" in session:
         cursor.execute("""
-            SELECT shelf_id, name
-            FROM shelves
-            WHERE user_id = %s
+            select shelf_id, name
+            from shelves
+            where user_id = %s
             ORDER BY is_default DESC, name
         """, (session["user_id"],))
         shelves = cursor.fetchall()
 
-    # --- Average rating & count ---
+    # average rating & count
     cursor.execute("""
-        SELECT AVG(ratings) AS avg_rating, COUNT(*) AS total_reviews
-        FROM reviews
-        WHERE book_id = %s AND ratings IS NOT NULL
+        select AVG(ratings) AS avg_rating, count(*) as total_reviews
+        from reviews
+        where book_id = %s AND ratings IS NOT NULL
     """, (book_id,))
     rating_info = cursor.fetchone()
 
     avg_rating = round(rating_info["avg_rating"], 1) if rating_info["avg_rating"] else 0.0
     total_reviews = rating_info["total_reviews"]
 
-    # --- All reviews ---
+    # all reviews
     cursor.execute("""
-        SELECT r.review_id, r.ratings, r.review_text, r.review_date, u.username
-        FROM reviews r
-        JOIN users u ON r.user_id = u.user_id
-        WHERE r.book_id = %s
-        ORDER BY r.review_date DESC
+        select r.review_id, r.ratings, r.review_text, r.review_date, u.username
+        from reviews r
+        join users u ON r.user_id = u.user_id
+        where r.book_id = %s
+        order by r.review_date DESC
     """, (book_id,))
     reviews = cursor.fetchall()
     sentiment_counts = add_sentiment(reviews)
     print("sentiment_counts=",sentiment_counts)
     
-    # --- Current user's review ---
+    # current user's review
     user_review = None
     if "user_id" in session:
         cursor.execute("""
-            SELECT ratings, review_text
-            FROM reviews
-            WHERE user_id = %s AND book_id = %s
+            select ratings, review_text
+            from reviews
+            where user_id = %s and book_id = %s
         """, (session["user_id"], book_id))
         user_review = cursor.fetchone()
 
@@ -1507,11 +1500,11 @@ def book_details(book_id):
 
     if book_series_id and series_name and series_name.lower() != "standalone":
         cursor.execute("""
-            SELECT b.book_id, b.title, b.cover_image_url, b.published_year,
+            select b.book_id, b.title, b.cover_image_url, b.published_year,
                    b.series_order
-            FROM books b
-            WHERE b.series_id = %s
-            ORDER BY b.series_order ASC, b.published_year ASC
+            from books b
+            where b.series_id = %s
+            order by b.series_order ASC, b.published_year ASC
         """, (book_series_id,))
         series_books = cursor.fetchall()
 
@@ -1526,25 +1519,25 @@ def book_details(book_id):
         series_exclude_params = [book_series_id]
 
     cursor.execute(f"""
-        SELECT DISTINCT
+        select DISTINCT
             b.book_id,
             b.title,
             a.name AS author,
             b.cover_image_url,
-            COUNT(bg.genre_id) AS shared_genres
-        FROM books b
-        LEFT JOIN authors a ON b.author_id = a.author_id
-        JOIN book_genres bg ON b.book_id = bg.book_id
-        WHERE bg.genre_id IN (
-            SELECT bg2.genre_id
-            FROM book_genres bg2
-            WHERE bg2.book_id = %s
+            count(bg.genre_id) AS shared_genres
+        from books b
+        left join authors a ON b.author_id = a.author_id
+        join book_genres bg ON b.book_id = bg.book_id
+        where bg.genre_id IN (
+            select bg2.genre_id
+            from book_genres bg2
+            where bg2.book_id = %s
         )
         AND b.book_id != %s
         {series_exclude_clause}
-        GROUP BY b.book_id, b.title, a.name, b.cover_image_url
-        ORDER BY shared_genres DESC
-        LIMIT 6
+        group by b.book_id, b.title, a.name, b.cover_image_url
+        order by shared_genres DESC
+        limit 6
     """, (book_id, book_id, *series_exclude_params))
 
     similar_books = cursor.fetchall()
@@ -1590,12 +1583,12 @@ def book_details(book_id):
 
         more_by_author = cursor.fetchall()
 
-    # --- Optional PDF linked to this book ---
+    # Optional PDF linked to this book
     cursor.execute("""
-        SELECT pdf_id, pdf_title, drive_file_id, drive_url
-        FROM book_pdfs
-        WHERE book_id = %s
-        LIMIT 1
+        select pdf_id, pdf_title, drive_file_id, drive_url
+        from book_pdfs
+        where book_id = %s
+        limit 1
     """, (book_id,))
     book_pdf = cursor.fetchone()
 
@@ -1621,8 +1614,7 @@ def book_details(book_id):
     )
 
 
-
-# PDF Reader
+# pdf reader
 @app.route("/read/<int:book_id>")
 def read_pdf(book_id):
     if "user_id" not in session:
@@ -1633,13 +1625,13 @@ def read_pdf(book_id):
     cursor = conn.cursor(dictionary=True)
 
     try:
-        # Get book details and author
+        # get book details and author
         cursor.execute("""
-            SELECT b.book_id, b.title, b.book_type, b.page_count,
-                   a.name AS author
-            FROM books b
-            LEFT JOIN authors a ON b.author_id = a.author_id
-            WHERE b.book_id = %s
+            select b.book_id, b.title, b.book_type, b.page_count,
+                   a.name as author
+            from books b
+            left join authors a on b.author_id = a.author_id
+            where b.book_id = %s
         """, (book_id,))
         book = cursor.fetchone()
 
@@ -1647,12 +1639,12 @@ def read_pdf(book_id):
             flash("Book not found.", "error")
             return redirect(url_for("view_books"))
 
-        # Get the PDF associated with this book
+        # get the pdf associated with this book
         cursor.execute("""
-            SELECT pdf_id, pdf_title, drive_file_id, drive_url
-            FROM book_pdfs
-            WHERE book_id = %s
-            LIMIT 1
+            select pdf_id, pdf_title, drive_file_id, drive_url
+            from book_pdfs
+            where book_id = %s
+            limit 1
         """, (book_id,))
         book_pdf = cursor.fetchone()
 
@@ -1660,11 +1652,11 @@ def read_pdf(book_id):
             flash("PDF is not available for this book.", "error")
             return redirect(url_for("book_details", book_id=book_id))
 
-        # Get the logged-in user's saved reading progress
+        # get the logged in readers saved reading progress
         cursor.execute("""
-            SELECT current_page, total_pages
-            FROM reading_progress
-            WHERE user_id = %s AND book_id = %s
+            select current_page, total_pages
+            from reading_progress
+            where user_id = %s and book_id = %s
         """, (session["user_id"], book_id))
         progress = cursor.fetchone()
 
@@ -1708,9 +1700,9 @@ def serve_book_pdf(book_id):
 
     try:
         cursor.execute("""
-            SELECT drive_file_id, pdf_title
-            FROM book_pdfs
-            WHERE book_id = %s
+            select drive_file_id, pdf_title
+            from book_pdfs
+            where book_id = %s
             LIMIT 1
         """, (book_id,))
         book_pdf = cursor.fetchone()
@@ -1804,7 +1796,7 @@ def add_review(book_id):
     try:
         # CORRECT COLUMN NAME: ratings (with s)
         cursor.execute("""
-            INSERT INTO reviews (user_id, book_id, ratings, review_text)
+            insert INTO reviews (user_id, book_id, ratings, review_text)
             VALUES (%s, %s, %s, %s)
             ON DUPLICATE KEY UPDATE 
                 ratings = VALUES(ratings),
@@ -1843,7 +1835,7 @@ def add_to_shelf(book_id):
     # If user typed “Create New Shelf”
     if new_shelf_name:
         cursor.execute(
-            "INSERT INTO shelves (user_id, name, is_default) VALUES (%s, %s, FALSE)",
+            "insert INTO shelves (user_id, name, is_default) VALUES (%s, %s, FALSE)",
             (session["user_id"], new_shelf_name)
         )
         conn.commit()
@@ -1851,12 +1843,12 @@ def add_to_shelf(book_id):
 
     # Insert book into shelf
     # cursor.execute("""
-    #     INSERT IGNORE INTO user_shelf_books (shelf_id, book_id)
+    #     insert IGNORE INTO user_shelf_books (shelf_id, book_id)
     #     VALUES (%s, %s)
     # """, (shelf_id, book_id))
     # 🔥 Step 1: Get selected shelf name
     cursor.execute("""
-        SELECT name FROM shelves WHERE shelf_id = %s
+        select name from shelves where shelf_id = %s
     """, (shelf_id,))
     selected_shelf = cursor.fetchone()
 
@@ -1865,8 +1857,8 @@ def add_to_shelf(book_id):
     # 🔥 Step 2: If it's a default shelf → remove from all default shelves
     if selected_shelf and selected_shelf["name"] in default_shelves:
         cursor.execute("""
-            SELECT shelf_id FROM shelves
-            WHERE user_id = %s AND name IN (%s, %s, %s)
+            select shelf_id from shelves
+            where user_id = %s AND name IN (%s, %s, %s)
         """, (session["user_id"], *default_shelves))
     
         default_ids = [row["shelf_id"] for row in cursor.fetchall()]
@@ -1874,13 +1866,13 @@ def add_to_shelf(book_id):
         if default_ids:
             format_strings = ','.join(['%s'] * len(default_ids))
             cursor.execute(f"""
-                DELETE FROM user_shelf_books
-                WHERE shelf_id IN ({format_strings}) AND book_id = %s
+                DELETE from user_shelf_books
+                where shelf_id IN ({format_strings}) AND book_id = %s
             """, (*default_ids, book_id))
 
     # 🔥 Step 3: Insert into selected shelf
     cursor.execute("""
-        INSERT INTO user_shelf_books (shelf_id, book_id)
+        insert INTO user_shelf_books (shelf_id, book_id)
         VALUES (%s, %s)
     """, (shelf_id, book_id))
 
@@ -1910,10 +1902,10 @@ def followers_page():
     cursor = conn.cursor(dictionary=True)
 
     cursor.execute("""
-        SELECT f.follow_id, u.user_id, u.username, f.status
-        FROM follows f
-        JOIN users u ON f.follower_id = u.user_id
-        WHERE f.following_id = %s
+        select f.follow_id, u.user_id, u.username, f.status
+        from follows f
+        join users u ON f.follower_id = u.user_id
+        where f.following_id = %s
     """, (current_user,))
 
     followers = cursor.fetchall()
@@ -1935,10 +1927,10 @@ def following_page():
     cursor = conn.cursor(dictionary=True)
 
     cursor.execute("""
-        SELECT u.user_id, u.username, f.status
-        FROM follows f
-        JOIN users u ON f.following_id = u.user_id
-        WHERE f.follower_id = %s AND f.status='accepted'
+        select u.user_id, u.username, f.status
+        from follows f
+        join users u ON f.following_id = u.user_id
+        where f.follower_id = %s AND f.status='accepted'
     """, (current_user,))
     following = cursor.fetchall()
 
@@ -1958,7 +1950,7 @@ def follow_user(user_id):
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
 
-    cursor.execute("SELECT * FROM follows WHERE follower_id=%s AND following_id=%s", (current_user, user_id))
+    cursor.execute("select * from follows where follower_id=%s AND following_id=%s", (current_user, user_id))
     existing = cursor.fetchone()
 
     if existing:
@@ -1967,7 +1959,7 @@ def follow_user(user_id):
         return redirect(url_for('users_list'))
 
     cursor.execute(
-        "INSERT INTO follows (follower_id, following_id, status) VALUES (%s, %s, 'pending')",
+        "insert INTO follows (follower_id, following_id, status) VALUES (%s, %s, 'pending')",
         (current_user, user_id)
     )
 
@@ -1981,7 +1973,7 @@ def follow_user(user_id):
 def accept_follow(follow_id):
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
-    cursor.execute("UPDATE follows SET status='accepted' WHERE follow_id=%s", (follow_id,))
+    cursor.execute("UPDATE follows SET status='accepted' where follow_id=%s", (follow_id,))
     conn.commit()
     cursor.close()
     conn.close()
@@ -1993,7 +1985,7 @@ def accept_follow(follow_id):
 def reject_follow(follow_id):
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
-    cursor.execute("UPDATE follows SET status='rejected' WHERE follow_id=%s", (follow_id,))
+    cursor.execute("UPDATE follows SET status='rejected' where follow_id=%s", (follow_id,))
     conn.commit()
     cursor.close()
     conn.close()
@@ -2010,7 +2002,7 @@ def unfollow_user(user_id):
     
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
-    cursor.execute("DELETE FROM follows WHERE follower_id=%s AND following_id=%s", (current_user, user_id))
+    cursor.execute("DELETE from follows where follower_id=%s AND following_id=%s", (current_user, user_id))
     conn.commit()
     cursor.close()
     conn.close()
@@ -2027,7 +2019,7 @@ def follow_back(user_id):
 
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
-    cursor.execute("INSERT INTO follows (follower_id, following_id, status) VALUES (%s, %s, 'accepted')",
+    cursor.execute("insert INTO follows (follower_id, following_id, status) VALUES (%s, %s, 'accepted')",
                    (current_user, user_id))
     conn.commit()
     cursor.close()
@@ -2057,9 +2049,9 @@ def profile_by_username(username):
 
     # Fetch user
     cursor.execute("""
-        SELECT user_id, first_name, last_name, username, email, join_date, 
+        select user_id, first_name, last_name, username, email, join_date, 
                bio, about_me, profile_image_url 
-        FROM users WHERE username = %s
+        from users where username = %s
     """, (username,))
     user = cursor.fetchone()
     if not user:
@@ -2070,24 +2062,24 @@ def profile_by_username(username):
     user_id = user["user_id"]
 
     # Follower / Following counts
-    cursor.execute("SELECT COUNT(*) AS cnt FROM follows WHERE following_id = %s", (user_id,))
+    cursor.execute("select count(*) AS cnt from follows where following_id = %s", (user_id,))
     followers_count = cursor.fetchone()["cnt"]
-    cursor.execute("SELECT COUNT(*) AS cnt FROM follows WHERE follower_id = %s", (user_id,))
+    cursor.execute("select count(*) AS cnt from follows where follower_id = %s", (user_id,))
     following_count = cursor.fetchone()["cnt"]
 
     # Friends (accepted requests)
     cursor.execute("""
-        SELECT DISTINCT u.user_id, u.username, u.first_name, u.last_name, u.profile_image_url
-        FROM friend_requests fr
-        JOIN users u ON (fr.requester_id = u.user_id AND fr.requestee_id = %s)
+        select DISTINCT u.user_id, u.username, u.first_name, u.last_name, u.profile_image_url
+        from friend_requests fr
+        join users u ON (fr.requester_id = u.user_id AND fr.requestee_id = %s)
                      OR (fr.requestee_id = u.user_id AND fr.requester_id = %s)
-        WHERE fr.status = 'accepted'
+        where fr.status = 'accepted'
     """, (user_id, user_id))
     friends = cursor.fetchall()
 
     # === USER'S REVIEWS + RATINGS (from `reviews` table) ===
     cursor.execute("""
-        SELECT 
+        select 
             r.ratings,
             r.review_text,
             r.review_date,
@@ -2095,59 +2087,59 @@ def profile_by_username(username):
             b.title,
             b.cover_image_url,
             a.name AS author
-        FROM reviews r
-        JOIN books b ON r.book_id = b.book_id
-        LEFT JOIN authors a ON b.author_id = a.author_id
-        WHERE r.user_id = %s
+        from reviews r
+        join books b ON r.book_id = b.book_id
+        left join authors a ON b.author_id = a.author_id
+        where r.user_id = %s
         ORDER BY r.review_date DESC
     """, (user_id,))
     reviews = cursor.fetchall()  # Now contains full review + rating
 
     # Followers list (for popup)
     cursor.execute("""
-        SELECT u.user_id, u.username, u.first_name, u.last_name, u.profile_image_url
-        FROM follows f
-        JOIN users u ON f.follower_id = u.user_id
-        WHERE f.following_id = %s
+        select u.user_id, u.username, u.first_name, u.last_name, u.profile_image_url
+        from follows f
+        join users u ON f.follower_id = u.user_id
+        where f.following_id = %s
     """, (user_id,))
     followers = cursor.fetchall()
 
     # Following list
     cursor.execute("""
-        SELECT u.user_id, u.username, u.first_name, u.last_name, u.profile_image_url
-        FROM follows f
-        JOIN users u ON f.following_id = u.user_id
-        WHERE f.follower_id = %s
+        select u.user_id, u.username, u.first_name, u.last_name, u.profile_image_url
+        from follows f
+        join users u ON f.following_id = u.user_id
+        where f.follower_id = %s
     """, (user_id,))
     following = cursor.fetchall()
 
     # User's library (recent 12 books)
     # cursor.execute("""
-    #     SELECT DISTINCT b.book_id, b.title, b.cover_image_url
-    #     FROM user_shelf_books usb
-    #     JOIN shelves s ON usb.shelf_id = s.shelf_id
-    #     JOIN books b ON usb.book_id = b.book_id
-    #     WHERE s.user_id = %s
+    #     select DISTINCT b.book_id, b.title, b.cover_image_url
+    #     from user_shelf_books usb
+    #     join shelves s ON usb.shelf_id = s.shelf_id
+    #     join books b ON usb.book_id = b.book_id
+    #     where s.user_id = %s
     #     LIMIT 12
     # """, (user_id,))
     # books = cursor.fetchall()
 
     # ===== USER'S SHELVES WITH BOOKS =====
     cursor.execute("""
-        SELECT shelf_id, `name` 
-        FROM shelves
-        WHERE user_id = %s
+        select shelf_id, `name` 
+        from shelves
+        where user_id = %s
         ORDER BY is_default DESC, `name`
     """, (user_id,))
     shelves = cursor.fetchall()
 
     # for shelf in shelves:
     #     cursor.execute("""
-    #         SELECT 
+    #         select 
     #             b.book_id, b.title, b.cover_image_url
-    #         FROM user_shelf_books usb
-    #         JOIN books b ON usb.book_id = b.book_id
-    #         WHERE usb.shelf_id = %s
+    #         from user_shelf_books usb
+    #         join books b ON usb.book_id = b.book_id
+    #         where usb.shelf_id = %s
     #         ORDER BY usb.added_date DESC
     #     """, (shelf["shelf_id"],))
     #     shelf["books"] = cursor.fetchall()
@@ -2155,27 +2147,27 @@ def profile_by_username(username):
         if shelf["name"] == "Currently Reading":
             # For Currently Reading, also join reading_progress
             cursor.execute("""
-                SELECT
+                select
                     b.book_id, b.title, b.cover_image_url, b.page_count,
                     a.name AS author_name,
                     COALESCE(rp.current_page, 0) AS current_page,
                     COALESCE(rp.total_pages, b.page_count, 0) AS total_pages,
                     rp.start_date,
                     rp.notes
-                FROM user_shelf_books usb
-                JOIN books b ON usb.book_id = b.book_id
-                LEFT JOIN authors a ON b.author_id = a.author_id
-                LEFT JOIN reading_progress rp
+                from user_shelf_books usb
+                join books b ON usb.book_id = b.book_id
+                left join authors a ON b.author_id = a.author_id
+                left join reading_progress rp
                     ON rp.book_id = b.book_id AND rp.user_id = %s
-                WHERE usb.shelf_id = %s
+                where usb.shelf_id = %s
                 ORDER BY usb.added_date DESC
             """, (user_id, shelf["shelf_id"]))
         else:
             cursor.execute("""
-                SELECT b.book_id, b.title, b.cover_image_url
-                FROM user_shelf_books usb
-                JOIN books b ON usb.book_id = b.book_id
-                WHERE usb.shelf_id = %s
+                select b.book_id, b.title, b.cover_image_url
+                from user_shelf_books usb
+                join books b ON usb.book_id = b.book_id
+                where usb.shelf_id = %s
                 ORDER BY usb.added_date DESC
             """, (shelf["shelf_id"],))
     
@@ -2206,7 +2198,7 @@ def remove_from_shelf(shelf_id, book_id):
     cursor = conn.cursor(dictionary=True)
 
     # verify this shelf belongs to current user
-    cursor.execute("SELECT user_id FROM shelves WHERE shelf_id=%s", (shelf_id,))
+    cursor.execute("select user_id from shelves where shelf_id=%s", (shelf_id,))
     shelf = cursor.fetchone()
 
     if not shelf or shelf["user_id"] != session["user_id"]:
@@ -2216,8 +2208,8 @@ def remove_from_shelf(shelf_id, book_id):
         return redirect(url_for("profile_root"))
 
     cursor.execute("""
-        DELETE FROM user_shelf_books
-        WHERE shelf_id=%s AND book_id=%s
+        DELETE from user_shelf_books
+        where shelf_id=%s AND book_id=%s
     """, (shelf_id, book_id))
     conn.commit()
 
@@ -2235,7 +2227,7 @@ def library_by_username(username):
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
 
-    cursor.execute("SELECT user_id, first_name, last_name, username FROM users WHERE username=%s", (username,))
+    cursor.execute("select user_id, first_name, last_name, username from users where username=%s", (username,))
     user = cursor.fetchone()
 
     if not user:
@@ -2245,11 +2237,11 @@ def library_by_username(username):
         return redirect(url_for("home"))
 
     cursor.execute("""
-        SELECT distinct b.book_id, b.title, b.cover_image_url
-        FROM user_shelf_books usb
+        select distinct b.book_id, b.title, b.cover_image_url
+        from user_shelf_books usb
         join shelves s on usb.shelf_id = s.shelf_id
-        JOIN books b ON usb.book_id = b.book_id
-        WHERE s.user_id = %s
+        join books b ON usb.book_id = b.book_id
+        where s.user_id = %s
     """, (user["user_id"],))
     books = cursor.fetchall()
 
@@ -2266,9 +2258,9 @@ def user_library(user_id):
     
     # Get user information
     cursor.execute("""
-        SELECT user_id, username, first_name, last_name, profile_image_url
-        FROM users
-        WHERE user_id = %s
+        select user_id, username, first_name, last_name, profile_image_url
+        from users
+        where user_id = %s
     """, (user_id,))
     user = cursor.fetchone()
     
@@ -2278,9 +2270,9 @@ def user_library(user_id):
     
     # Get all shelves for this user
     cursor.execute("""
-        SELECT shelf_id, name, is_default, created_at
-        FROM shelves
-        WHERE user_id = %s
+        select shelf_id, name, is_default, created_at
+        from shelves
+        where user_id = %s
         ORDER BY 
             CASE 
                 WHEN name = 'Currently Reading' THEN 1
@@ -2296,14 +2288,14 @@ def user_library(user_id):
     total_books = 0
     for shelf in shelves:
         cursor.execute("""
-            SELECT 
+            select 
                 b.book_id, b.title, b.cover_image_url, b.published_year,
                 a.name as author_name,
                 usb.added_date
-            FROM user_shelf_books usb
-            JOIN books b ON usb.book_id = b.book_id
-            LEFT JOIN authors a ON b.author_id = a.author_id
-            WHERE usb.shelf_id = %s
+            from user_shelf_books usb
+            join books b ON usb.book_id = b.book_id
+            left join authors a ON b.author_id = a.author_id
+            where usb.shelf_id = %s
             ORDER BY usb.added_date DESC
         """, (shelf['shelf_id'],))
         
@@ -2341,9 +2333,9 @@ def user_library(user_id):
     
 #     # Verify shelf belongs to current user
 #     cursor.execute("""
-#         SELECT shelf_id, name, is_default, user_id
-#         FROM shelves
-#         WHERE shelf_id = %s
+#         select shelf_id, name, is_default, user_id
+#         from shelves
+#         where shelf_id = %s
 #     """, (shelf_id,))
 #     shelf = cursor.fetchone()
     
@@ -2357,14 +2349,14 @@ def user_library(user_id):
     
 #     # Get books in this shelf
 #     cursor.execute("""
-#         SELECT 
+#         select 
 #             b.book_id, b.title, b.cover_image_url, b.published_year,
 #             a.name as author_name,
 #             usb.added_date
-#         FROM user_shelf_books usb
-#         JOIN books b ON usb.book_id = b.book_id
-#         LEFT JOIN authors a ON b.author_id = a.author_id
-#         WHERE usb.shelf_id = %s
+#         from user_shelf_books usb
+#         join books b ON usb.book_id = b.book_id
+#         left join authors a ON b.author_id = a.author_id
+#         where usb.shelf_id = %s
 #         ORDER BY usb.added_date DESC
 #     """, (shelf_id,))
 #     books = cursor.fetchall()
@@ -2389,7 +2381,7 @@ def user_library(user_id):
     
 #     # Verify shelf belongs to current user
 #     cursor.execute("""
-#         SELECT user_id FROM shelves WHERE shelf_id = %s
+#         select user_id from shelves where shelf_id = %s
 #     """, (shelf_id,))
 #     shelf = cursor.fetchone()
     
@@ -2401,8 +2393,8 @@ def user_library(user_id):
     
 #     # Remove book from shelf
 #     cursor.execute("""
-#         DELETE FROM user_shelf_books
-#         WHERE shelf_id = %s AND book_id = %s
+#         DELETE from user_shelf_books
+#         where shelf_id = %s AND book_id = %s
 #     """, (shelf_id, book_id))
     
 #     conn.commit()
@@ -2425,7 +2417,7 @@ def user_library(user_id):
     
 #     # Verify shelf belongs to current user
 #     cursor.execute("""
-#         SELECT user_id FROM shelves WHERE shelf_id = %s
+#         select user_id from shelves where shelf_id = %s
 #     """, (shelf_id,))
 #     shelf = cursor.fetchone()
     
@@ -2437,8 +2429,8 @@ def user_library(user_id):
     
 #     # Check if book already exists in shelf
 #     cursor.execute("""
-#         SELECT * FROM user_shelf_books
-#         WHERE shelf_id = %s AND book_id = %s
+#         select * from user_shelf_books
+#         where shelf_id = %s AND book_id = %s
 #     """, (shelf_id, book_id))
     
 #     if cursor.fetchone():
@@ -2446,7 +2438,7 @@ def user_library(user_id):
 #     else:
 #         # Add book to shelf
 #         cursor.execute("""
-#             INSERT INTO user_shelf_books (shelf_id, book_id, added_date)
+#             insert INTO user_shelf_books (shelf_id, book_id, added_date)
 #             VALUES (%s, %s, CURRENT_TIMESTAMP)
 #         """, (shelf_id, book_id))
 #         conn.commit()
@@ -2474,7 +2466,7 @@ def edit_profile(username):
 
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
-    cursor.execute("SELECT user_id, first_name, last_name, username, email, bio, about_me, profile_image_url, gender, date_of_birth, profession FROM users WHERE username=%s", (username,))
+    cursor.execute("select user_id, first_name, last_name, username, email, bio, about_me, profile_image_url, gender, date_of_birth, profession from users where username=%s", (username,))
     user = cursor.fetchone()
     if not user:
         cursor.close()
@@ -2516,7 +2508,7 @@ def edit_profile(username):
                     UPDATE users
                     SET first_name=%s, last_name=%s, bio=%s, about_me=%s, profile_image_url=%s, 
                         gender=%s, date_of_birth=%s, profession=%s
-                    WHERE user_id=%s
+                    where user_id=%s
                 """, (first_name, last_name, bio or None, about_me or None, profile_image_url or None, 
                       gender or None, date_of_birth or None, profession or None, user['user_id']))
                 conn.commit()
@@ -2546,7 +2538,7 @@ def change_password():
 
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT password_hash FROM users WHERE user_id=%s", (session['user_id'],))
+        cursor.execute("select password_hash from users where user_id=%s", (session['user_id'],))
         row = cursor.fetchone()
         if not row:
             cursor.close()
@@ -2565,7 +2557,7 @@ def change_password():
 
         if not errors:
             hashed = generate_password_hash(newpw)
-            cursor.execute("UPDATE users SET password_hash=%s WHERE user_id=%s", (hashed, session['user_id']))
+            cursor.execute("UPDATE users SET password_hash=%s where user_id=%s", (hashed, session['user_id']))
             conn.commit()
             cursor.close()
             conn.close()
@@ -2591,7 +2583,7 @@ def forgot_password():
         else:
             conn = get_db_connection()
             cursor = conn.cursor(dictionary=True)
-            cursor.execute("SELECT user_id, username FROM users WHERE email=%s", (email,))
+            cursor.execute("select user_id, username from users where email=%s", (email,))
             user = cursor.fetchone()
             cursor.close()
             conn.close()
@@ -2616,7 +2608,7 @@ def reset_password(username):
     errors = {}
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
-    cursor.execute("SELECT user_id FROM users WHERE username=%s", (username,))
+    cursor.execute("select user_id from users where username=%s", (username,))
     user = cursor.fetchone()
     if not user:
         cursor.close()
@@ -2635,7 +2627,7 @@ def reset_password(username):
 
         if not errors:
             hashed = generate_password_hash(newpw)
-            cursor.execute("UPDATE users SET password_hash=%s WHERE user_id=%s", (hashed, user['user_id']))
+            cursor.execute("UPDATE users SET password_hash=%s where user_id=%s", (hashed, user['user_id']))
             conn.commit()
             cursor.close()
             conn.close()
@@ -2658,9 +2650,9 @@ def edit_interests(username):
     if request.method == 'GET':
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT genre_id, genre_name FROM genres")
+        cursor.execute("select genre_id, genre_name from genres")
         genres = cursor.fetchall()
-        cursor.execute("SELECT genre_id FROM user_genres WHERE user_id=%s", (session['user_id'],))
+        cursor.execute("select genre_id from user_genres where user_id=%s", (session['user_id'],))
         selected = [str(row['genre_id']) for row in cursor.fetchall()]
         cursor.close()
         conn.close()
@@ -2669,9 +2661,9 @@ def edit_interests(username):
     selected_genres = request.form.getlist('interests')
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("DELETE FROM user_genres WHERE user_id=%s", (session['user_id'],))
+    cursor.execute("DELETE from user_genres where user_id=%s", (session['user_id'],))
     for gid in selected_genres:
-        cursor.execute("INSERT IGNORE INTO user_genres (user_id, genre_id) VALUES (%s, %s)", (session['user_id'], gid))
+        cursor.execute("insert IGNORE INTO user_genres (user_id, genre_id) VALUES (%s, %s)", (session['user_id'], gid))
     conn.commit()
     cursor.close()
     conn.close()
@@ -2701,7 +2693,7 @@ def get_user_book_scores(cursor):
     user_ratings = defaultdict(list)
 
     # collecting ratings
-    cursor.execute("SELECT user_id, book_id, ratings, review_date FROM reviews")
+    cursor.execute("select user_id, book_id, ratings, review_date from reviews")
     review_rows = cursor.fetchall()
 
     for row in review_rows:
@@ -2721,7 +2713,7 @@ def get_user_book_scores(cursor):
     user_scores = defaultdict(lambda: defaultdict(float))
 
     # 1. Ratings (strong signal)
-    # cursor.execute("SELECT user_id, book_id, ratings, review_date FROM reviews")
+    # cursor.execute("select user_id, book_id, ratings, review_date from reviews")
     
     # for row in cursor.fetchall():
     #     user_id = row["user_id"]
@@ -2748,9 +2740,9 @@ def get_user_book_scores(cursor):
 
     # 2. Shelf (medium signal)
     cursor.execute("""
-        SELECT s.user_id, usb.book_id
-        FROM user_shelf_books usb
-        JOIN shelves s ON usb.shelf_id = s.shelf_id
+        select s.user_id, usb.book_id
+        from user_shelf_books usb
+        join shelves s ON usb.shelf_id = s.shelf_id
     """)
 
     # for user_id, book_id in cursor.fetchall():
@@ -2763,7 +2755,7 @@ def get_user_book_scores(cursor):
         user_scores[user_id][book_id] += 3  #medium weight
 
     # 3. Views (weak but useful)
-    cursor.execute("SELECT user_id, book_id, view_date FROM user_book_views")
+    cursor.execute("select user_id, book_id, view_date from user_book_views")
     # for user_id, book_id, view_date in cursor.fetchall():
     #     recency = get_recency_weight(view_date)
     #     user_scores[user_id][book_id] += 1 * recency
@@ -2870,9 +2862,9 @@ def get_collaborative_recommendations(current_user_id, cursor, limit=15):
     # Fallback (popular books)
     if not book_ids:
         cursor.execute("""
-            SELECT book_id, COUNT(*) as score
-            FROM user_book_views
-            GROUP BY book_id
+            select book_id, count(*) as score
+            from user_book_views
+            group by book_id
             ORDER BY score DESC
             LIMIT %s
         """, (limit,))
@@ -2885,10 +2877,10 @@ def get_collaborative_recommendations(current_user_id, cursor, limit=15):
         format_strings = ','.join(['%s'] * len(fallback_ids))
 
         cursor.execute(f"""
-            SELECT b.book_id, b.title, b.cover_image_url, a.name as author
-            FROM books b
-            LEFT JOIN authors a ON b.author_id = a.author_id
-            WHERE b.book_id IN ({format_strings})
+            select b.book_id, b.title, b.cover_image_url, a.name as author
+            from books b
+            left join authors a ON b.author_id = a.author_id
+            where b.book_id IN ({format_strings})
         """, tuple(fallback_ids))
 
         return cursor.fetchall()
@@ -2897,10 +2889,10 @@ def get_collaborative_recommendations(current_user_id, cursor, limit=15):
     format_strings = ','.join(['%s'] * len(book_ids))
 
     cursor.execute(f"""
-        SELECT b.book_id, b.title, b.cover_image_url, a.name as author
-        FROM books b
-        LEFT JOIN authors a ON b.author_id = a.author_id
-        WHERE b.book_id IN ({format_strings})
+        select b.book_id, b.title, b.cover_image_url, a.name as author
+        from books b
+        left join authors a ON b.author_id = a.author_id
+        where b.book_id IN ({format_strings})
     """, tuple(book_ids))
 
     return cursor.fetchall()
@@ -2911,7 +2903,7 @@ def get_content_recommendations(cursor, seed_book_ids, limit=15):
         return []
 
     cursor.execute("""
-        SELECT
+        select
             b.book_id,
             b.title,
             b.description,
@@ -2919,11 +2911,11 @@ def get_content_recommendations(cursor, seed_book_ids, limit=15):
             a.name AS author,
             GROUP_CONCAT(DISTINCT g.genre_name
                          SEPARATOR ' ') AS genres
-        FROM books b
-        LEFT JOIN authors a ON b.author_id = a.author_id
-        LEFT JOIN book_genres bg ON b.book_id = bg.book_id
-        LEFT JOIN genres g ON bg.genre_id = g.genre_id
-        GROUP BY b.book_id, b.title, b.description,
+        from books b
+        left join authors a ON b.author_id = a.author_id
+        left join book_genres bg ON b.book_id = bg.book_id
+        left join genres g ON bg.genre_id = g.genre_id
+        group by b.book_id, b.title, b.description,
                  b.cover_image_url, a.name
     """)
 
@@ -3066,17 +3058,17 @@ def recommendations():
     continue_books = []
 
     cursor.execute("""
-    SELECT 
+    select 
         b.book_id,
         b.title,
         a.name AS author,
         b.cover_image_url,
         MAX(ubv.view_date) AS last_viewed
-    FROM user_book_views ubv
-    JOIN books b ON ubv.book_id = b.book_id
-    LEFT JOIN authors a ON b.author_id = a.author_id
-    WHERE ubv.user_id = %s
-    GROUP BY b.book_id, b.title, a.name, b.cover_image_url
+    from user_book_views ubv
+    join books b ON ubv.book_id = b.book_id
+    left join authors a ON b.author_id = a.author_id
+    where ubv.user_id = %s
+    group by b.book_id, b.title, a.name, b.cover_image_url
     ORDER BY last_viewed DESC
     LIMIT 5
 """, (session["user_id"],))
@@ -3086,17 +3078,17 @@ def recommendations():
 
     # --- 1️ Get user's selected genres ---
     cursor.execute("""
-        SELECT g.genre_name
-        FROM user_genres ug
-        JOIN genres g ON ug.genre_id = g.genre_id
-        WHERE ug.user_id = %s
+        select g.genre_name
+        from user_genres ug
+        join genres g ON ug.genre_id = g.genre_id
+        where ug.user_id = %s
     """, (session["user_id"],))
     user_genres = [row["genre_name"] for row in cursor.fetchall()]
 
     # --- 2️ Get user's recent searches ---
     cursor.execute("""
-        SELECT search_query FROM user_search_history
-        WHERE user_id=%s
+        select search_query from user_search_history
+        where user_id=%s
         ORDER BY search_date DESC
         LIMIT 5
     """, (session["user_id"],))
@@ -3107,12 +3099,12 @@ def recommendations():
     if user_genres:
         placeholders = ",".join(["%s"] * len(user_genres))
         cursor.execute(f"""
-            SELECT DISTINCT b.book_id, b.title, a.name AS author, b.cover_image_url, g.genre_name
-            FROM books b
-            JOIN book_genres bg ON b.book_id = bg.book_id
-            JOIN genres g ON bg.genre_id = g.genre_id
-            LEFT JOIN authors a ON b.author_id = a.author_id
-            WHERE g.genre_name IN ({placeholders})
+            select DISTINCT b.book_id, b.title, a.name AS author, b.cover_image_url, g.genre_name
+            from books b
+            join book_genres bg ON b.book_id = bg.book_id
+            join genres g ON bg.genre_id = g.genre_id
+            left join authors a ON b.author_id = a.author_id
+            where g.genre_name IN ({placeholders})
             LIMIT 10
         """, tuple(user_genres))
         genre_books = cursor.fetchall()
@@ -3126,12 +3118,12 @@ def recommendations():
             like_s = f"%{s}%"
             params.extend([like_s, like_s])
         cursor.execute(f"""
-            SELECT DISTINCT b.book_id, b.title, a.name AS author, b.cover_image_url
-            FROM books b
-            LEFT JOIN authors a ON b.author_id = a.author_id
-            LEFT JOIN book_genres bg ON b.book_id = bg.book_id
-            LEFT JOIN genres g ON bg.genre_id = g.genre_id
-            WHERE {query_conditions}
+            select DISTINCT b.book_id, b.title, a.name AS author, b.cover_image_url
+            from books b
+            left join authors a ON b.author_id = a.author_id
+            left join book_genres bg ON b.book_id = bg.book_id
+            left join genres g ON bg.genre_id = g.genre_id
+            where {query_conditions}
             LIMIT 10
         """, params)
         search_books = cursor.fetchall()
@@ -3139,30 +3131,30 @@ def recommendations():
     # --- 5️ Books Your Friends Like (NEW) ---
     friends_books = []
     cursor.execute("""
-        SELECT DISTINCT 
+        select DISTINCT 
             b.book_id,
             b.title,
             a.name AS author,
             b.cover_image_url,
-            COUNT(DISTINCT usb.shelf_id) AS friend_count,
+            count(DISTINCT usb.shelf_id) AS friend_count,
             MAX(usb.added_date) AS last_added
-        FROM friend_requests fr
-        JOIN shelves s ON (
+        from friend_requests fr
+        join shelves s ON (
             (fr.requester_id = %s AND s.user_id = fr.requestee_id) OR
             (fr.requestee_id = %s AND s.user_id = fr.requester_id)
         )
-        JOIN user_shelf_books usb ON s.shelf_id = usb.shelf_id
-        JOIN books b ON usb.book_id = b.book_id
-        LEFT JOIN authors a ON b.author_id = a.author_id
-        WHERE fr.status = 'accepted'
+        join user_shelf_books usb ON s.shelf_id = usb.shelf_id
+        join books b ON usb.book_id = b.book_id
+        left join authors a ON b.author_id = a.author_id
+        where fr.status = 'accepted'
         AND s.user_id != %s
         AND b.book_id NOT IN (
-            SELECT usb2.book_id 
-            FROM user_shelf_books usb2
-            JOIN shelves s2 ON usb2.shelf_id = s2.shelf_id
-            WHERE s2.user_id = %s
+            select usb2.book_id 
+            from user_shelf_books usb2
+            join shelves s2 ON usb2.shelf_id = s2.shelf_id
+            where s2.user_id = %s
         )
-        GROUP BY b.book_id, b.title, a.name, b.cover_image_url
+        group by b.book_id, b.title, a.name, b.cover_image_url
         ORDER BY friend_count DESC, last_added DESC
         LIMIT 10
     """, (
@@ -3174,25 +3166,25 @@ def recommendations():
     # --- 5️ Recommend based on favourite authors ---
     author_books = []
     cursor.execute("""
-        SELECT DISTINCT
+        select DISTINCT
             b.book_id,
             b.title,
             a.name AS author,
             b.cover_image_url,
             a.author_id,
             b.published_year
-        FROM user_shelf_books usb
-        JOIN shelves s ON usb.shelf_id = s.shelf_id
-        JOIN books shelved_b ON usb.book_id = shelved_b.book_id
-        JOIN authors a ON shelved_b.author_id = a.author_id
-        JOIN books b ON b.author_id = a.author_id
-        LEFT JOIN authors a2 ON b.author_id = a2.author_id
-        WHERE s.user_id = %s
+        from user_shelf_books usb
+        join shelves s ON usb.shelf_id = s.shelf_id
+        join books shelved_b ON usb.book_id = shelved_b.book_id
+        join authors a ON shelved_b.author_id = a.author_id
+        join books b ON b.author_id = a.author_id
+        left join authors a2 ON b.author_id = a2.author_id
+        where s.user_id = %s
         AND b.book_id NOT IN (
-            SELECT usb2.book_id
-            FROM user_shelf_books usb2
-            JOIN shelves s2 ON usb2.shelf_id = s2.shelf_id
-            WHERE s2.user_id = %s
+            select usb2.book_id
+            from user_shelf_books usb2
+            join shelves s2 ON usb2.shelf_id = s2.shelf_id
+            where s2.user_id = %s
         )
         ORDER BY a.name, b.published_year DESC
         LIMIT 10
@@ -3202,9 +3194,9 @@ def recommendations():
     # --- 7 Most Popular Books ---
     # Popularity = how much readers interact with a book (not just how well it is rated):
     #   shelf adds (x3) + reviews (x2) + page views (x1)
-    # Each count comes from its own subquery so the JOINs never multiply each other.
+    # Each count comes from its own subquery so the joins never multiply each other.
     cursor.execute("""
-        SELECT
+        select
             b.book_id,
             b.title,
             a.name AS author,
@@ -3216,22 +3208,22 @@ def recommendations():
             (COALESCE(sh.shelf_count, 0) * 3
              + COALESCE(rv.review_count, 0) * 2
              + COALESCE(vw.view_count, 0)) AS popularity_score
-        FROM books b
-        LEFT JOIN authors a ON b.author_id = a.author_id
-        LEFT JOIN (
-            SELECT book_id, COUNT(*) AS review_count, ROUND(AVG(ratings), 1) AS avg_rating
-            FROM reviews
-            GROUP BY book_id
+        from books b
+        left join authors a ON b.author_id = a.author_id
+        left join (
+            select book_id, count(*) AS review_count, ROUND(AVG(ratings), 1) AS avg_rating
+            from reviews
+            group by book_id
         ) rv ON rv.book_id = b.book_id
-        LEFT JOIN (
-            SELECT book_id, COUNT(DISTINCT shelf_id) AS shelf_count
-            FROM user_shelf_books
-            GROUP BY book_id
+        left join (
+            select book_id, count(DISTINCT shelf_id) AS shelf_count
+            from user_shelf_books
+            group by book_id
         ) sh ON sh.book_id = b.book_id
-        LEFT JOIN (
-            SELECT book_id, COUNT(*) AS view_count
-            FROM user_book_views
-            GROUP BY book_id
+        left join (
+            select book_id, count(*) AS view_count
+            from user_book_views
+            group by book_id
         ) vw ON vw.book_id = b.book_id
         HAVING popularity_score > 0
         ORDER BY popularity_score DESC, avg_rating DESC, b.title ASC
@@ -3244,7 +3236,7 @@ def recommendations():
         # --- 8 Trending Right Now ---
     # Same scoring as Most Popular, but only counts activity inside a recent window.
     trending_query = """
-        SELECT
+        select
             b.book_id,
             b.title,
             a.name AS author,
@@ -3255,25 +3247,25 @@ def recommendations():
             (COALESCE(sh.shelf_count, 0) * 3
              + COALESCE(rv.review_count, 0) * 2
              + COALESCE(vw.view_count, 0)) AS trend_score
-        FROM books b
-        LEFT JOIN authors a ON b.author_id = a.author_id
-        LEFT JOIN (
-            SELECT book_id, COUNT(*) AS shelf_count
-            FROM user_shelf_books
-            WHERE added_date >= DATE_SUB(NOW(), INTERVAL %s DAY)
-            GROUP BY book_id
+        from books b
+        left join authors a ON b.author_id = a.author_id
+        left join (
+            select book_id, count(*) AS shelf_count
+            from user_shelf_books
+            where added_date >= DATE_SUB(NOW(), INTERVAL %s DAY)
+            group by book_id
         ) sh ON sh.book_id = b.book_id
-        LEFT JOIN (
-            SELECT book_id, COUNT(*) AS review_count
-            FROM reviews
-            WHERE review_date >= DATE_SUB(NOW(), INTERVAL %s DAY)
-            GROUP BY book_id
+        left join (
+            select book_id, count(*) AS review_count
+            from reviews
+            where review_date >= DATE_SUB(NOW(), INTERVAL %s DAY)
+            group by book_id
         ) rv ON rv.book_id = b.book_id
-        LEFT JOIN (
-            SELECT book_id, COUNT(*) AS view_count
-            FROM user_book_views
-            WHERE view_date >= DATE_SUB(NOW(), INTERVAL %s DAY)
-            GROUP BY book_id
+        left join (
+            select book_id, count(*) AS view_count
+            from user_book_views
+            where view_date >= DATE_SUB(NOW(), INTERVAL %s DAY)
+            group by book_id
         ) vw ON vw.book_id = b.book_id
         HAVING trend_score > 0
         ORDER BY trend_score DESC, b.title ASC
@@ -3293,22 +3285,22 @@ def recommendations():
     # distinct query was searched, then credit every book whose title contains it.
     # Queries under 3 characters are ignored (they would match almost every title).
     cursor.execute("""
-        SELECT
+        select
             b.book_id,
             b.title,
             a.name AS author,
             b.cover_image_url,
             SUM(q.cnt) AS search_count
-        FROM (
-            SELECT LOWER(TRIM(search_query)) AS q, COUNT(*) AS cnt
-            FROM user_search_history
-            WHERE search_query IS NOT NULL
+        from (
+            select LOWER(TRIM(search_query)) AS q, count(*) AS cnt
+            from user_search_history
+            where search_query IS NOT NULL
               AND CHAR_LENGTH(TRIM(search_query)) >= 3
-            GROUP BY LOWER(TRIM(search_query))
+            group by LOWER(TRIM(search_query))
         ) q
-        JOIN books b ON LOWER(b.title) LIKE CONCAT('%', q.q, '%')
-        LEFT JOIN authors a ON b.author_id = a.author_id
-        GROUP BY b.book_id, b.title, a.name, b.cover_image_url
+        join books b ON LOWER(b.title) LIKE CONCAT('%', q.q, '%')
+        left join authors a ON b.author_id = a.author_id
+        group by b.book_id, b.title, a.name, b.cover_image_url
         ORDER BY search_count DESC, b.title ASC
         LIMIT 10
     """)
@@ -3317,17 +3309,17 @@ def recommendations():
     # --- 10 Most Viewed Books (all users) ---
     # Pure page-view count (every visit to a book page is one row in user_book_views).
     cursor.execute("""
-        SELECT
+        select
             b.book_id,
             b.title,
             a.name AS author,
             b.cover_image_url,
-            COUNT(*) AS view_count,
-            COUNT(DISTINCT ubv.user_id) AS viewer_count
-        FROM user_book_views ubv
-        JOIN books b ON ubv.book_id = b.book_id
-        LEFT JOIN authors a ON b.author_id = a.author_id
-        GROUP BY b.book_id, b.title, a.name, b.cover_image_url
+            count(*) AS view_count,
+            count(DISTINCT ubv.user_id) AS viewer_count
+        from user_book_views ubv
+        join books b ON ubv.book_id = b.book_id
+        left join authors a ON b.author_id = a.author_id
+        group by b.book_id, b.title, a.name, b.cover_image_url
         ORDER BY view_count DESC, b.title ASC
         LIMIT 10
     """)
@@ -3343,31 +3335,31 @@ def recommendations():
     # So 100 ratings averaging 4.8 beats 3 ratings averaging 5.0.
     # m adapts to your data: the average number of ratings per book, kept between 10 and 50.
     cursor.execute("""
-        SELECT AVG(ratings) AS global_avg,
-               COUNT(*) / NULLIF(COUNT(DISTINCT book_id), 0) AS avg_votes
-        FROM reviews
-        WHERE ratings IS NOT NULL
+        select AVG(ratings) AS global_avg,
+               count(*) / NULLIF(count(DISTINCT book_id), 0) AS avg_votes
+        from reviews
+        where ratings IS NOT NULL
     """)
     stats = cursor.fetchone() or {}
     global_avg = float(stats.get("global_avg") or 0)
     m = min(50.0, max(10.0, float(stats.get("avg_votes") or 0)))
 
     cursor.execute("""
-        SELECT
+        select
             b.book_id,
             b.title,
             a.name AS author,
             b.cover_image_url,
             ROUND(AVG(r.ratings), 1) AS avg_rating,
-            COUNT(*) AS review_count,
+            count(*) AS review_count,
             SUM(CASE WHEN r.ratings >= 4 THEN 1 ELSE 0 END) AS loved_count,
-            (COUNT(*) / (COUNT(*) + %s)) * AVG(r.ratings)
-              + (%s / (COUNT(*) + %s)) * %s AS weighted_rating
-        FROM reviews r
-        JOIN books b ON r.book_id = b.book_id
-        LEFT JOIN authors a ON b.author_id = a.author_id
-        WHERE r.ratings IS NOT NULL
-        GROUP BY b.book_id, b.title, a.name, b.cover_image_url
+            (count(*) / (count(*) + %s)) * AVG(r.ratings)
+              + (%s / (count(*) + %s)) * %s AS weighted_rating
+        from reviews r
+        join books b ON r.book_id = b.book_id
+        left join authors a ON b.author_id = a.author_id
+        where r.ratings IS NOT NULL
+        group by b.book_id, b.title, a.name, b.cover_image_url
         HAVING AVG(r.ratings) >= 4
         ORDER BY weighted_rating DESC, review_count DESC, b.title ASC
         LIMIT 10
@@ -3380,7 +3372,7 @@ def recommendations():
         session["user_id"], cursor, limit=15
     )
     # print("HYBRID BOOKS:", hybrid_books)
-    # print("HYBRID COUNT:", len(hybrid_books))
+    # print("HYBRID count:", len(hybrid_books))
 
     cursor.close()
     conn.close()
@@ -3417,7 +3409,7 @@ def find_users():
     cursor = conn.cursor(dictionary=True)
 
     query = """
-        SELECT 
+        select 
             u.user_id,
             u.username,
             u.first_name,
@@ -3427,8 +3419,8 @@ def find_users():
 
             -- Are we already friends?
             COALESCE((
-                SELECT 1 FROM friend_requests fr
-                WHERE fr.status = 'accepted'
+                select 1 from friend_requests fr
+                where fr.status = 'accepted'
                   AND (
                     (fr.requester_id = %s AND fr.requestee_id = u.user_id) OR
                     (fr.requester_id = u.user_id AND fr.requestee_id = %s)
@@ -3438,15 +3430,15 @@ def find_users():
 
             -- Did I send a pending request?
             COALESCE((
-                SELECT 1 FROM friend_requests fr
-                WHERE fr.status = 'pending'
+                select 1 from friend_requests fr
+                where fr.status = 'pending'
                   AND fr.requester_id = %s
                   AND fr.requestee_id = u.user_id
                 LIMIT 1
             ), 0) AS request_sent
 
-        FROM users u
-        WHERE u.user_id != %s
+        from users u
+        where u.user_id != %s
           AND u.role != 'Admin'
     """
     params = [current_user_id, current_user_id, current_user_id, current_user_id]
@@ -3475,15 +3467,15 @@ def find_users():
 
     # Incoming pending requests
     cursor.execute("""
-        SELECT fr.request_id, u.user_id, u.first_name, u.last_name, u.username, u.profile_image_url
-        FROM friend_requests fr
-        JOIN users u ON fr.requester_id = u.user_id
-        WHERE fr.requestee_id = %s AND fr.status = 'pending'
+        select fr.request_id, u.user_id, u.first_name, u.last_name, u.username, u.profile_image_url
+        from friend_requests fr
+        join users u ON fr.requester_id = u.user_id
+        where fr.requestee_id = %s AND fr.status = 'pending'
         ORDER BY fr.requested_at DESC
     """, (current_user_id,))
     pending_requests = cursor.fetchall()
 
-    cursor.execute("SELECT COUNT(*) AS total FROM users WHERE role != 'Admin'")
+    cursor.execute("select count(*) AS total from users where role != 'Admin'")
     total_users = cursor.fetchone()["total"]
 
     cursor.close()
@@ -3515,7 +3507,7 @@ def send_friend_request(user_id):
     cursor = conn.cursor(dictionary=True)
     
     # Check if target user is admin
-    cursor.execute("SELECT role FROM users WHERE user_id = %s", (user_id,))
+    cursor.execute("select role from users where user_id = %s", (user_id,))
     target_user = cursor.fetchone()
     
     if not target_user:
@@ -3532,8 +3524,8 @@ def send_friend_request(user_id):
     
     # Check for existing request
     cursor.execute("""
-        SELECT status FROM friend_requests 
-        WHERE (requester_id = %s AND requestee_id = %s) 
+        select status from friend_requests 
+        where (requester_id = %s AND requestee_id = %s) 
         OR (requester_id = %s AND requestee_id = %s)
     """, (current_user_id, user_id, user_id, current_user_id))
     
@@ -3549,14 +3541,14 @@ def send_friend_request(user_id):
             cursor.execute("""
                 UPDATE friend_requests 
                 SET status = 'pending', requested_at = CURRENT_TIMESTAMP
-                WHERE (requester_id = %s AND requestee_id = %s)
+                where (requester_id = %s AND requestee_id = %s)
             """, (current_user_id, user_id))
             conn.commit()
             flash("Friend request sent successfully!", "success")
     else:
         # Insert new request
         cursor.execute("""
-            INSERT INTO friend_requests (requester_id, requestee_id, status, requested_at)
+            insert INTO friend_requests (requester_id, requestee_id, status, requested_at)
             VALUES (%s, %s, 'pending', CURRENT_TIMESTAMP)
         """, (current_user_id, user_id))
         conn.commit()
@@ -3581,10 +3573,10 @@ def accept_request(request_id):
     
     # Verify the request exists and is for the current user
     cursor.execute("""
-        SELECT fr.*, u.first_name, u.last_name 
-        FROM friend_requests fr
-        JOIN users u ON fr.requester_id = u.user_id
-        WHERE fr.request_id = %s 
+        select fr.*, u.first_name, u.last_name 
+        from friend_requests fr
+        join users u ON fr.requester_id = u.user_id
+        where fr.request_id = %s 
         AND fr.requestee_id = %s 
         AND fr.status = 'pending'
     """, (request_id, current_user_id))
@@ -3601,7 +3593,7 @@ def accept_request(request_id):
     cursor.execute("""
         UPDATE friend_requests 
         SET status = 'accepted', responded_at = CURRENT_TIMESTAMP
-        WHERE request_id = %s AND requestee_id = %s
+        where request_id = %s AND requestee_id = %s
     """, (request_id, current_user_id))
     
     conn.commit()
@@ -3628,7 +3620,7 @@ def reject_request(request_id):
     cursor.execute("""
         UPDATE friend_requests 
         SET status = 'rejected', responded_at = CURRENT_TIMESTAMP
-        WHERE request_id = %s AND requestee_id = %s AND status = 'pending'
+        where request_id = %s AND requestee_id = %s AND status = 'pending'
     """, (request_id, current_user_id))
     
     if cursor.rowcount > 0:
@@ -3659,7 +3651,7 @@ def remove_friend(user_id):
     cursor.execute("""
         UPDATE friend_requests 
         SET status = 'rejected'
-        WHERE ((requester_id = %s AND requestee_id = %s) 
+        where ((requester_id = %s AND requestee_id = %s) 
         OR (requester_id = %s AND requestee_id = %s))
         AND status = 'accepted'
     """, (current_user_id, user_id, user_id, current_user_id))
@@ -3694,8 +3686,8 @@ def cancel_friend_request(user_id):
 
     # Delete or update the pending request
     cursor.execute("""
-        DELETE FROM friend_requests 
-        WHERE requester_id = %s AND requestee_id = %s AND status = 'pending'
+        DELETE from friend_requests 
+        where requester_id = %s AND requestee_id = %s AND status = 'pending'
     """, (current_user_id, user_id))
 
     if cursor.rowcount > 0:
@@ -3730,7 +3722,7 @@ def profile_root():
 # def profile_old(username):
 #     conn = get_db_connection()
 #     cursor = conn.cursor(dictionary=True)
-#     cursor.execute("SELECT * FROM users WHERE username = %s", (username,))
+#     cursor.execute("select * from users where username = %s", (username,))
 #     user = cursor.fetchone()
 #     if not user:
 #         return "User not found", 404
@@ -3826,7 +3818,7 @@ def author_register():
             cursor = conn.cursor(dictionary=True)
 
             # Check if email already exists in authors table
-            cursor.execute("SELECT * FROM authors WHERE email=%s", (form_data["email"],))
+            cursor.execute("select * from authors where email=%s", (form_data["email"],))
 
             if cursor.fetchone():
                 errors["email"] = "This email is already registered as an author."
@@ -3839,7 +3831,7 @@ def author_register():
             # Hash password
             hashed_pw = generate_password_hash(form_data["password"])
 
-            cursor.execute("SELECT status FROM author_requests WHERE email=%s", (form_data["email"],))
+            cursor.execute("select status from author_requests where email=%s", (form_data["email"],))
             existing = cursor.fetchone()
 
             if existing:
@@ -3854,7 +3846,7 @@ def author_register():
 
             # Insert into author_requests table
             cursor.execute("""
-                INSERT INTO author_requests 
+                insert INTO author_requests 
                 (name, gender, email, password_hash, biography, date_of_birth)
                 VALUES (%s, %s, %s, %s, %s, %s)
             """, (
@@ -3909,7 +3901,7 @@ def author_details(author_id):
 
     # Author info
     cursor.execute("""
-        SELECT 
+        select 
             author_id,
             name,
             gender,
@@ -3917,8 +3909,8 @@ def author_details(author_id):
             date_of_birth,
             date_of_death,
             profile_image_url
-        FROM authors
-        WHERE author_id = %s
+        from authors
+        where author_id = %s
     """, (author_id,))
     author = cursor.fetchone()
 
@@ -3929,16 +3921,16 @@ def author_details(author_id):
 
     # Books by this author
     cursor.execute("""
-        SELECT 
+        select 
             b.book_id,
             b.title,
             b.cover_image_url,
             b.published_year,
             ROUND(AVG(r.ratings),1) AS avg_rating
-        FROM books b
-        LEFT JOIN reviews r ON b.book_id = r.book_id
-        WHERE b.author_id = %s
-        GROUP BY b.book_id
+        from books b
+        left join reviews r ON b.book_id = r.book_id
+        where b.author_id = %s
+        group by b.book_id
         ORDER BY b.published_year DESC
     """, (author_id,))
     books = cursor.fetchall()
@@ -3969,7 +3961,7 @@ def author_login():
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
 
-        cursor.execute("SELECT * FROM authors WHERE email=%s", (email,))
+        cursor.execute("select * from authors where email=%s", (email,))
         author = cursor.fetchone()
 
         # print(f"DEBUG: Session Author ID: {author}")
@@ -3989,7 +3981,7 @@ def author_login():
             return redirect(url_for("author_dashboard"))
 
         # If not in authors → check pending requests
-        cursor.execute("SELECT status FROM author_requests WHERE email=%s", (email,))
+        cursor.execute("select status from author_requests where email=%s", (email,))
         req = cursor.fetchone()
 
         conn.close()
@@ -4029,7 +4021,7 @@ def admin_author_requests():
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
 
-    cursor.execute("SELECT * FROM author_requests WHERE status='pending'")
+    cursor.execute("select * from author_requests where status='pending'")
     requests = cursor.fetchall()
 
     cursor.close()
@@ -4046,7 +4038,7 @@ def approve_author(request_id):
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
 
-    cursor.execute("SELECT * FROM author_requests WHERE request_id=%s", (request_id,))
+    cursor.execute("select * from author_requests where request_id=%s", (request_id,))
     req = cursor.fetchone()
 
     if not req:
@@ -4055,7 +4047,7 @@ def approve_author(request_id):
         conn.close()
         return redirect(url_for("admin_author_requests"))
 
-    cursor.execute("SELECT author_id FROM authors WHERE email=%s", (req["email"],))
+    cursor.execute("select author_id from authors where email=%s", (req["email"],))
     if cursor.fetchone():
         flash("Author with this email already exists.", "error")
         cursor.close()
@@ -4063,7 +4055,7 @@ def approve_author(request_id):
         return redirect(url_for("admin_author_requests"))
 
     cursor.execute("""
-        INSERT INTO authors (name, gender, email, password_hash, biography, date_of_birth)
+        insert INTO authors (name, gender, email, password_hash, biography, date_of_birth)
         VALUES (%s,%s,%s,%s,%s, %s)
     """, (
         req["name"], req["gender"], req["email"], req["password_hash"],
@@ -4072,7 +4064,7 @@ def approve_author(request_id):
 
     cursor.execute("""
         UPDATE author_requests SET status='approved', reviewed_at=NOW()
-        WHERE request_id=%s
+        where request_id=%s
     """, (request_id,))
 
     send_email(
@@ -4098,10 +4090,10 @@ def reject_author(request_id):
 
     cursor.execute("""
         UPDATE author_requests SET status='rejected', reviewed_at=NOW()
-        WHERE request_id=%s
+        where request_id=%s
     """, (request_id,))
 
-    cursor.execute("SELECT email FROM author_requests WHERE request_id=%s", (request_id,))
+    cursor.execute("select email from author_requests where request_id=%s", (request_id,))
     email = cursor.fetchone()["email"]
 
     send_email(
@@ -4137,10 +4129,10 @@ def author_dashboard():
     
     # Get author information
     cursor.execute("""
-        SELECT author_id, name, email, biography, date_of_birth, date_of_death, created_at,
+        select author_id, name, email, biography, date_of_birth, date_of_death, created_at,
                profile_image_url
-        FROM authors
-        WHERE author_id = %s
+        from authors
+        where author_id = %s
     """, (author_id,))
     author = cursor.fetchone()
     
@@ -4169,10 +4161,10 @@ def author_dashboard():
     
     # Get author information
     # cursor.execute("""
-    #     SELECT author_id, name, email, biography, date_of_birth, date_of_death, 
+    #     select author_id, name, email, biography, date_of_birth, date_of_death, 
     #            website, created_at
-    #     FROM authors
-    #     WHERE author_id = %s
+    #     from authors
+    #     where author_id = %s
     # """, (author_id,))
     # author = cursor.fetchone()
     
@@ -4183,7 +4175,7 @@ def author_dashboard():
     
     # Get author's books with statistics
     cursor.execute("""
-        SELECT 
+        select 
             b.book_id,
             b.title,
             b.published_year,
@@ -4192,72 +4184,72 @@ def author_dashboard():
             MAX(s.name) AS series_name,
             GROUP_CONCAT(DISTINCT g.genre_name SEPARATOR ', ') AS genres,
             COALESCE(AVG(r.ratings), 0) AS avg_rating,
-            COUNT(DISTINCT r.review_id) AS review_count,
-            COUNT(DISTINCT usb.shelf_id) AS shelf_count
-        FROM books b
-        LEFT JOIN series s ON b.series_id = s.series_id
-        LEFT JOIN book_genres bg ON b.book_id = bg.book_id
-        LEFT JOIN genres g ON bg.genre_id = g.genre_id
-        LEFT JOIN reviews r ON b.book_id = r.book_id
-        LEFT JOIN user_shelf_books usb ON b.book_id = usb.book_id
-        WHERE b.author_id = %s
-        GROUP BY b.book_id
+            count(DISTINCT r.review_id) AS review_count,
+            count(DISTINCT usb.shelf_id) AS shelf_count
+        from books b
+        left join series s ON b.series_id = s.series_id
+        left join book_genres bg ON b.book_id = bg.book_id
+        left join genres g ON bg.genre_id = g.genre_id
+        left join reviews r ON b.book_id = r.book_id
+        left join user_shelf_books usb ON b.book_id = usb.book_id
+        where b.author_id = %s
+        group by b.book_id
         ORDER BY b.published_year DESC
     """, (author_id,))
     books = cursor.fetchall()
     
     # Get total statistics
-    cursor.execute("SELECT COUNT(*) AS total FROM books WHERE author_id = %s", (author_id,))
+    cursor.execute("select count(*) AS total from books where author_id = %s", (author_id,))
     total_books = cursor.fetchone()['total']
     
     cursor.execute("""
-        SELECT COUNT(*) AS total 
-        FROM reviews r
-        JOIN books b ON r.book_id = b.book_id
-        WHERE b.author_id = %s
+        select count(*) AS total 
+        from reviews r
+        join books b ON r.book_id = b.book_id
+        where b.author_id = %s
     """, (author_id,))
     total_reviews = cursor.fetchone()['total']
     
     cursor.execute("""
-        SELECT AVG(r.ratings) AS avg
-        FROM reviews r
-        JOIN books b ON r.book_id = b.book_id
-        WHERE b.author_id = %s AND r.ratings IS NOT NULL
+        select AVG(r.ratings) AS avg
+        from reviews r
+        join books b ON r.book_id = b.book_id
+        where b.author_id = %s AND r.ratings IS NOT NULL
     """, (author_id,))
     avg_rating = cursor.fetchone()['avg'] or 0
     
     cursor.execute("""
-        SELECT COUNT(DISTINCT usb.shelf_id) AS total
-        FROM user_shelf_books usb
-        JOIN books b ON usb.book_id = b.book_id
-        WHERE b.author_id = %s
+        select count(DISTINCT usb.shelf_id) AS total
+        from user_shelf_books usb
+        join books b ON usb.book_id = b.book_id
+        where b.author_id = %s
     """, (author_id,))
     total_readers = cursor.fetchone()['total']
 
     # Series that have at least one book by this author
     cursor.execute("""
-        SELECT s.series_id, s.name, s.description, COUNT(b.book_id) AS book_count
-        FROM series s
-        JOIN books b ON b.series_id = s.series_id
-        WHERE b.author_id = %s
-        GROUP BY s.series_id
+        select s.series_id, s.name, s.description, count(b.book_id) AS book_count
+        from series s
+        join books b ON b.series_id = s.series_id
+        where b.author_id = %s
+        group by s.series_id
         ORDER BY s.name
     """, (author_id,))
     author_series = cursor.fetchall()
 
     # Get recent reviews
     cursor.execute("""
-        SELECT 
+        select 
             r.ratings,
             r.review_text,
             r.review_date,
             u.username,
             b.title AS book_title,
             b.book_id
-        FROM reviews r
-        JOIN users u ON r.user_id = u.user_id
-        JOIN books b ON r.book_id = b.book_id
-        WHERE b.author_id = %s
+        from reviews r
+        join users u ON r.user_id = u.user_id
+        join books b ON r.book_id = b.book_id
+        where b.author_id = %s
         ORDER BY r.review_date DESC
         LIMIT 5
     """, (author_id,))
@@ -4269,9 +4261,9 @@ def author_dashboard():
         model = author_insights.get_model(get_db_connection)
         if model:
             cursor.execute("""
-                SELECT r.book_id, r.review_text
-                FROM reviews r JOIN books b ON b.book_id = r.book_id
-                WHERE b.author_id = %s AND r.review_text <> ''
+                select r.book_id, r.review_text
+                from reviews r join books b ON b.book_id = r.book_id
+                where b.author_id = %s AND r.review_text <> ''
             """, (author_id,))
             rows = cursor.fetchall()
             if rows:
@@ -4328,7 +4320,7 @@ def edit_author_profile():
             cursor.execute("""
                 UPDATE authors 
                 SET name=%s, biography=%s
-                WHERE author_id=%s
+                where author_id=%s
             """, (name, biography or None, author_id))
             conn.commit()
             
@@ -4341,7 +4333,7 @@ def edit_author_profile():
         return render_template("edit_author_profile.html", errors=errors, 
                              author={"name": name, "biography": biography})
     
-    cursor.execute("SELECT * FROM authors WHERE author_id=%s", (author_id,))
+    cursor.execute("select * from authors where author_id=%s", (author_id,))
     author = cursor.fetchone()
     conn.close()
     
@@ -4367,7 +4359,7 @@ def add_book():
     cursor = conn.cursor(dictionary=True)
     
     # Get author information
-    cursor.execute("SELECT author_id, name, email FROM authors WHERE author_id = %s", (author_id,))
+    cursor.execute("select author_id, name, email from authors where author_id = %s", (author_id,))
     author = cursor.fetchone()
     
     if not author:
@@ -4376,11 +4368,11 @@ def add_book():
         return redirect(url_for("author_login"))
     
     # Fetch genres and series for the form
-    cursor.execute("SELECT genre_id, genre_name FROM genres ORDER BY genre_name")
+    cursor.execute("select genre_id, genre_name from genres ORDER BY genre_name")
     genres = cursor.fetchall()
 
     # Only show series that belong to this author
-    cursor.execute("SELECT series_id, name FROM series ORDER BY name")
+    cursor.execute("select series_id, name from series ORDER BY name")
     all_series = cursor.fetchall()
     
     if request.method == "POST":
@@ -4428,7 +4420,7 @@ def add_book():
             try:
                 # Insert book
                 cursor.execute("""
-                    INSERT INTO books 
+                    insert INTO books 
                     (title, author_id, series_id, published_year, language, description, cover_image_url, isbn)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 """, (
@@ -4447,7 +4439,7 @@ def add_book():
                 # Insert book genres
                 for genre_id in form_data["genres"]:
                     cursor.execute("""
-                        INSERT INTO book_genres (book_id, genre_id)
+                        insert INTO book_genres (book_id, genre_id)
                         VALUES (%s, %s)
                     """, (book_id, genre_id))
                 
@@ -4508,7 +4500,7 @@ def author_add_series():
 
             # Duplicate check
             cursor.execute(
-                "SELECT series_id FROM series WHERE LOWER(name) = LOWER(%s)",
+                "select series_id from series where LOWER(name) = LOWER(%s)",
                 (form_data["name"],)
             )
             if cursor.fetchone():
@@ -4516,7 +4508,7 @@ def author_add_series():
             else:
                 try:
                     cursor.execute(
-                        "INSERT INTO series (name, description) VALUES (%s, %s)",
+                        "insert INTO series (name, description) VALUES (%s, %s)",
                         (form_data["name"], form_data["description"])
                     )
                     conn.commit()
@@ -4549,7 +4541,7 @@ def author_edit_book(book_id):
     cursor = conn.cursor(dictionary=True)
 
     # 1. Fetch the book and verify ownership
-    cursor.execute("SELECT * FROM books WHERE book_id = %s AND author_id = %s", (book_id, author_id))
+    cursor.execute("select * from books where book_id = %s AND author_id = %s", (book_id, author_id))
     book = cursor.fetchone()
 
     if not book:
@@ -4584,13 +4576,13 @@ def author_edit_book(book_id):
                     UPDATE books 
                     SET title=%s, published_year=%s, language=%s, description=%s, 
                         isbn=%s, series_id=%s, cover_image_url=%s
-                    WHERE book_id=%s AND author_id=%s
+                    where book_id=%s AND author_id=%s
                 """, (title, pub_year, language, description, isbn, series_id, cover_url, book_id, author_id))
 
                 # 5. Update Genres (Delete then Insert)
-                cursor.execute("DELETE FROM book_genres WHERE book_id = %s", (book_id,))
+                cursor.execute("DELETE from book_genres where book_id = %s", (book_id,))
                 for gid in selected_genres:
-                    cursor.execute("INSERT INTO book_genres (book_id, genre_id) VALUES (%s, %s)", (book_id, gid))
+                    cursor.execute("insert INTO book_genres (book_id, genre_id) VALUES (%s, %s)", (book_id, gid))
 
                 conn.commit()
                 flash("Book updated successfully!", "success")
@@ -4600,15 +4592,15 @@ def author_edit_book(book_id):
                 errors["database"] = f"Database error: {str(e)}"
 
     # 6. Data for the form (GET or failed POST)
-    cursor.execute("SELECT genre_id, genre_name FROM genres ORDER BY genre_name")
+    cursor.execute("select genre_id, genre_name from genres ORDER BY genre_name")
     genres = cursor.fetchall()
 
     # Only show series belonging to this author
-    cursor.execute("SELECT series_id, name FROM series ORDER BY name")
+    cursor.execute("select series_id, name from series ORDER BY name")
     all_series = cursor.fetchall()
 
     # Get currently checked genres for this book
-    cursor.execute("SELECT genre_id FROM book_genres WHERE book_id = %s", (book_id,))
+    cursor.execute("select genre_id from book_genres where book_id = %s", (book_id,))
     selected_genre_ids = [row["genre_id"] for row in cursor.fetchall()]
 
     cursor.close()
@@ -4638,7 +4630,7 @@ def author_delete_book(book_id):
 
     # Verify ownership
     cursor.execute(
-        "SELECT title FROM books WHERE book_id=%s AND author_id=%s",
+        "select title from books where book_id=%s AND author_id=%s",
         (book_id, author_id)
     )
     book = cursor.fetchone()
@@ -4651,11 +4643,11 @@ def author_delete_book(book_id):
 
     try:
         # Delete child records first to avoid FK constraint errors
-        cursor.execute("DELETE FROM book_genres WHERE book_id=%s", (book_id,))
-        cursor.execute("DELETE FROM reviews WHERE book_id=%s", (book_id,))
-        cursor.execute("DELETE FROM user_shelf_books WHERE book_id=%s", (book_id,))
-        cursor.execute("DELETE FROM user_book_views WHERE book_id=%s", (book_id,))
-        cursor.execute("DELETE FROM books WHERE book_id=%s AND author_id=%s", (book_id, author_id))
+        cursor.execute("DELETE from book_genres where book_id=%s", (book_id,))
+        cursor.execute("DELETE from reviews where book_id=%s", (book_id,))
+        cursor.execute("DELETE from user_shelf_books where book_id=%s", (book_id,))
+        cursor.execute("DELETE from user_book_views where book_id=%s", (book_id,))
+        cursor.execute("DELETE from books where book_id=%s AND author_id=%s", (book_id, author_id))
 
         conn.commit()
         flash(f"Book '{book['title']}' has been deleted successfully.", "success")
@@ -4688,22 +4680,22 @@ def author_view_book(book_id):
 
     # Fetch book and verify ownership
     cursor.execute("""
-        SELECT
+        select
             b.book_id, b.title, b.published_year, b.language, b.isbn,
             b.description, b.cover_image_url,
             s.name AS series_name,
             GROUP_CONCAT(DISTINCT g.genre_name SEPARATOR ', ') AS genres,
             COALESCE(ROUND(AVG(r.ratings), 1), 0) AS avg_rating,
-            COUNT(DISTINCT r.review_id) AS review_count,
-            COUNT(DISTINCT usb.shelf_id) AS shelf_count
-        FROM books b
-        LEFT JOIN series s ON b.series_id = s.series_id
-        LEFT JOIN book_genres bg ON b.book_id = bg.book_id
-        LEFT JOIN genres g ON bg.genre_id = g.genre_id
-        LEFT JOIN reviews r ON b.book_id = r.book_id
-        LEFT JOIN user_shelf_books usb ON b.book_id = usb.book_id
-        WHERE b.book_id = %s AND b.author_id = %s
-        GROUP BY b.book_id
+            count(DISTINCT r.review_id) AS review_count,
+            count(DISTINCT usb.shelf_id) AS shelf_count
+        from books b
+        left join series s ON b.series_id = s.series_id
+        left join book_genres bg ON b.book_id = bg.book_id
+        left join genres g ON bg.genre_id = g.genre_id
+        left join reviews r ON b.book_id = r.book_id
+        left join user_shelf_books usb ON b.book_id = usb.book_id
+        where b.book_id = %s AND b.author_id = %s
+        group by b.book_id
     """, (book_id, author_id))
     book = cursor.fetchone()
 
@@ -4715,20 +4707,20 @@ def author_view_book(book_id):
 
     # Fetch all reviews for this book
     cursor.execute("""
-        SELECT r.ratings, r.review_text, r.review_date, u.username
-        FROM reviews r
-        JOIN users u ON r.user_id = u.user_id
-        WHERE r.book_id = %s
+        select r.ratings, r.review_text, r.review_date, u.username
+        from reviews r
+        join users u ON r.user_id = u.user_id
+        where r.book_id = %s
         ORDER BY r.review_date DESC
     """, (book_id,))
     reviews = cursor.fetchall()
 
     # Rating breakdown (1–5 stars)
     cursor.execute("""
-        SELECT ratings, COUNT(*) AS cnt
-        FROM reviews
-        WHERE book_id = %s AND ratings IS NOT NULL
-        GROUP BY ratings
+        select ratings, count(*) AS cnt
+        from reviews
+        where book_id = %s AND ratings IS NOT NULL
+        group by ratings
         ORDER BY ratings DESC
     """, (book_id,))
     rating_breakdown = {row["ratings"]: row["cnt"] for row in cursor.fetchall()}
@@ -4776,34 +4768,34 @@ def admin_analytics():
     now = datetime.now()
 
     # ---------- basic stats ----------
-    cursor.execute("SELECT COUNT(*) AS total FROM users")
+    cursor.execute("select count(*) AS total from users")
     total_users = cursor.fetchone()["total"]
 
-    cursor.execute("SELECT COUNT(*) AS total FROM books")
+    cursor.execute("select count(*) AS total from books")
     total_books = cursor.fetchone()["total"]
 
-    cursor.execute("SELECT COUNT(*) AS total FROM authors")
+    cursor.execute("select count(*) AS total from authors")
     total_authors = cursor.fetchone()["total"]
 
-    cursor.execute("SELECT COUNT(*) AS total FROM reviews")
+    cursor.execute("select count(*) AS total from reviews")
     total_reviews = cursor.fetchone()["total"]
 
-    cursor.execute("SELECT AVG(ratings) AS avg FROM reviews WHERE ratings IS NOT NULL")
+    cursor.execute("select AVG(ratings) AS avg from reviews where ratings IS NOT NULL")
     avg_rating = cursor.fetchone()["avg"] or 0
 
-    cursor.execute("SELECT COUNT(*) AS total FROM genres")
+    cursor.execute("select count(*) AS total from genres")
     total_genres = cursor.fetchone()["total"]
 
     # New users in last 30 days
     cursor.execute("""
-        SELECT COUNT(*) AS total FROM users
-        WHERE join_date >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+        select count(*) AS total from users
+        where join_date >= DATE_SUB(NOW(), INTERVAL 30 DAY)
     """)
     new_users = cursor.fetchone()["total"]
     new_users_percent = round((new_users / total_users * 100) if total_users > 0 else 0, 1)
 
     # Active authors (who have books)
-    cursor.execute("SELECT COUNT(DISTINCT author_id) AS total FROM books")
+    cursor.execute("select count(DISTINCT author_id) AS total from books")
     active_authors = cursor.fetchone()["total"]
 
     # Charts for the PDF export
@@ -4811,7 +4803,7 @@ def admin_analytics():
 
     # ---------- most popular books ----------
     cursor.execute("""
-        SELECT
+        select
             b.book_id,
             b.title,
             a.name AS author,
@@ -4822,22 +4814,22 @@ def admin_analytics():
             (COALESCE(sh.shelf_count, 0) * 3
              + COALESCE(rv.review_count, 0) * 2
              + COALESCE(vw.view_count, 0)) AS popularity_score
-        FROM books b
-        LEFT JOIN authors a ON b.author_id = a.author_id
-        LEFT JOIN (
-            SELECT book_id, COUNT(DISTINCT shelf_id) AS shelf_count
-            FROM user_shelf_books
-            GROUP BY book_id
+        from books b
+        left join authors a ON b.author_id = a.author_id
+        left join (
+            select book_id, count(DISTINCT shelf_id) AS shelf_count
+            from user_shelf_books
+            group by book_id
         ) sh ON sh.book_id = b.book_id
-        LEFT JOIN (
-            SELECT book_id, COUNT(*) AS review_count
-            FROM reviews
-            GROUP BY book_id
+        left join (
+            select book_id, count(*) AS review_count
+            from reviews
+            group by book_id
         ) rv ON rv.book_id = b.book_id
-        LEFT JOIN (
-            SELECT book_id, COUNT(*) AS view_count
-            FROM user_book_views
-            GROUP BY book_id
+        left join (
+            select book_id, count(*) AS view_count
+            from user_book_views
+            group by book_id
         ) vw ON vw.book_id = b.book_id
         HAVING popularity_score > 0
         ORDER BY popularity_score DESC, b.title ASC
@@ -4847,34 +4839,34 @@ def admin_analytics():
 
     # ---------- most active users ----------
     cursor.execute("""
-        SELECT
+        select
             u.username,
             u.join_date,
-            COUNT(DISTINCT r.review_id) AS review_count,
-            COUNT(DISTINCT usb.book_id) AS shelf_count
-        FROM users u
-        LEFT JOIN reviews r ON u.user_id = r.user_id
-        LEFT JOIN shelves s ON u.user_id = s.user_id
-        LEFT JOIN user_shelf_books usb ON s.shelf_id = usb.shelf_id
-        WHERE u.role != 'Admin'
-        GROUP BY u.user_id
+            count(DISTINCT r.review_id) AS review_count,
+            count(DISTINCT usb.book_id) AS shelf_count
+        from users u
+        left join reviews r ON u.user_id = r.user_id
+        left join shelves s ON u.user_id = s.user_id
+        left join user_shelf_books usb ON s.shelf_id = usb.shelf_id
+        where u.role != 'Admin'
+        group by u.user_id
         ORDER BY review_count DESC, shelf_count DESC
         LIMIT 10
     """)
     active_users = cursor.fetchall()
 
     # Pending author requests
-    cursor.execute("SELECT COUNT(*) AS total FROM author_requests WHERE status='pending'")
+    cursor.execute("select count(*) AS total from author_requests where status='pending'")
     pending_requests = cursor.fetchone()["total"]
 
     # ---------- genre donut: top N genres + "Others" ----------
     GENRE_TOP_N = 10        # <-- change this to show more / fewer genres
 
     cursor.execute("""
-        SELECT g.genre_name, COUNT(bg.book_id) AS book_count
-        FROM genres g
-        JOIN book_genres bg ON g.genre_id = bg.genre_id
-        GROUP BY g.genre_id, g.genre_name
+        select g.genre_name, count(bg.book_id) AS book_count
+        from genres g
+        join book_genres bg ON g.genre_id = bg.genre_id
+        group by g.genre_id, g.genre_name
         ORDER BY book_count DESC, g.genre_name ASC
     """)
     genre_rows = cursor.fetchall()
@@ -4908,9 +4900,9 @@ def admin_analytics():
 
     # ---------- language meters ----------
     cursor.execute("""
-        SELECT COALESCE(language, 'Not set') AS language, COUNT(*) AS book_count
-        FROM books
-        GROUP BY language
+        select COALESCE(language, 'Not set') AS language, count(*) AS book_count
+        from books
+        group by language
         ORDER BY book_count DESC
     """)
     lang_rows = cursor.fetchall()
@@ -4934,19 +4926,19 @@ def admin_analytics():
     month_labels.reverse()
 
     cursor.execute("""
-        SELECT DATE_FORMAT(join_date, '%Y-%m') AS m, COUNT(*) AS c
-        FROM users
-        WHERE join_date >= DATE_SUB(NOW(), INTERVAL 7 MONTH)
-        GROUP BY DATE_FORMAT(join_date, '%Y-%m')
+        select DATE_FORMAT(join_date, '%Y-%m') AS m, count(*) AS c
+        from users
+        where join_date >= DATE_SUB(NOW(), INTERVAL 7 MONTH)
+        group by DATE_FORMAT(join_date, '%Y-%m')
     """)
     users_by_month = {r["m"]: r["c"] for r in cursor.fetchall()}
 
     cursor.execute("""
-        SELECT DATE_FORMAT(review_date, '%Y-%m') AS m,
-               COUNT(*) AS c, AVG(ratings) AS avg_rating
-        FROM reviews
-        WHERE review_date >= DATE_SUB(NOW(), INTERVAL 7 MONTH)
-        GROUP BY DATE_FORMAT(review_date, '%Y-%m')
+        select DATE_FORMAT(review_date, '%Y-%m') AS m,
+               count(*) AS c, AVG(ratings) AS avg_rating
+        from reviews
+        where review_date >= DATE_SUB(NOW(), INTERVAL 7 MONTH)
+        group by DATE_FORMAT(review_date, '%Y-%m')
     """)
     reviews_by_month = {r["m"]: r for r in cursor.fetchall()}
 
@@ -5028,25 +5020,25 @@ def admin_reports():
     cursor = conn.cursor(dictionary=True)
 
     # 1. Total books
-    cursor.execute("SELECT COUNT(*) AS total FROM books")
+    cursor.execute("select count(*) AS total from books")
     total_books = cursor.fetchone()["total"]
 
     # 2. Books per genre
     cursor.execute("""
-        SELECT g.genre_name, COUNT(bg.book_id) AS total_books
-        FROM genres g
-        LEFT JOIN book_genres bg ON g.genre_id = bg.genre_id
-        GROUP BY g.genre_id, g.genre_name
+        select g.genre_name, count(bg.book_id) AS total_books
+        from genres g
+        left join book_genres bg ON g.genre_id = bg.genre_id
+        group by g.genre_id, g.genre_name
         ORDER BY total_books DESC, g.genre_name
     """)
     books_per_genre = cursor.fetchall()
 
     # 3. Books per author (top 15)
     cursor.execute("""
-        SELECT a.name AS author_name, COUNT(b.book_id) AS total_books
-        FROM authors a
-        LEFT JOIN books b ON a.author_id = b.author_id
-        GROUP BY a.author_id, a.name
+        select a.name AS author_name, count(b.book_id) AS total_books
+        from authors a
+        left join books b ON a.author_id = b.author_id
+        group by a.author_id, a.name
         ORDER BY total_books DESC, a.name
         LIMIT 15
     """)
@@ -5054,8 +5046,8 @@ def admin_reports():
 
     # 4. Recently added books (latest book_id first)
     cursor.execute("""
-        SELECT book_id, title, published_year
-        FROM books
+        select book_id, title, published_year
+        from books
         ORDER BY book_id DESC
         LIMIT 10
     """)
@@ -5063,16 +5055,16 @@ def admin_reports():
 
     # 5. Genre gap analysis: searches vs books
     cursor.execute("""
-        SELECT
+        select
             g.genre_name,
-            COUNT(DISTINCT bg.book_id) AS total_books_in_db,
-            (SELECT COUNT(*)
-               FROM user_search_history h
-              WHERE LOWER(h.search_query)
+            count(DISTINCT bg.book_id) AS total_books_in_db,
+            (select count(*)
+               from user_search_history h
+              where LOWER(h.search_query)
                     LIKE CONCAT('%', LOWER(g.genre_name), '%')) AS search_count
-        FROM genres g
-        LEFT JOIN book_genres bg ON g.genre_id = bg.genre_id
-        GROUP BY g.genre_id, g.genre_name
+        from genres g
+        left join book_genres bg ON g.genre_id = bg.genre_id
+        group by g.genre_id, g.genre_name
         ORDER BY search_count DESC, total_books_in_db ASC
     """)
     gap_analysis = cursor.fetchall()
@@ -5207,10 +5199,10 @@ def generate_charts(cursor, time_range):
     
     # 1. Genre Distribution Pie Chart
     cursor.execute("""
-        SELECT g.genre_name, COUNT(bg.book_id) AS book_count
-        FROM genres g
-        LEFT JOIN book_genres bg ON g.genre_id = bg.genre_id
-        GROUP BY g.genre_id
+        select g.genre_name, count(bg.book_id) AS book_count
+        from genres g
+        left join book_genres bg ON g.genre_id = bg.genre_id
+        group by g.genre_id
         HAVING book_count > 0
         ORDER BY book_count DESC
         LIMIT 10
@@ -5233,9 +5225,9 @@ def generate_charts(cursor, time_range):
     
     # 2. Gender Distribution of user Pie Chart
     cursor.execute("""
-        SELECT COALESCE(gender, 'Not Defined') AS gender, COUNT(*) AS user_count
-        FROM users
-        GROUP BY gender
+        select COALESCE(gender, 'Not Defined') AS gender, count(*) AS user_count
+        from users
+        group by gender
         ORDER BY user_count DESC
     """)
     gender_data = cursor.fetchall()
@@ -5258,9 +5250,9 @@ def generate_charts(cursor, time_range):
 
     # 3. Gender Distribution of author Pie Chart
     cursor.execute("""
-        SELECT COALESCE(gender, 'Not Defined') AS gender, COUNT(*) AS author_count
-        FROM authors
-        GROUP BY gender
+        select COALESCE(gender, 'Not Defined') AS gender, count(*) AS author_count
+        from authors
+        group by gender
         ORDER BY author_count DESC
     """)
     gender_data_author = cursor.fetchall()
@@ -5283,9 +5275,9 @@ def generate_charts(cursor, time_range):
     
     # 4. Language Distribution Bar Chart
     cursor.execute("""
-        SELECT language, COUNT(*) AS book_count
-        FROM books
-        GROUP BY language
+        select language, count(*) AS book_count
+        from books
+        group by language
         ORDER BY book_count DESC
     """)
     lang_data = cursor.fetchall()
@@ -5314,12 +5306,12 @@ def generate_charts(cursor, time_range):
     
     # 5. User Growth Over Time (Line Chart)
     cursor.execute("""
-        SELECT 
+        select 
             DATE_FORMAT(join_date, '%Y-%m') AS month,
-            COUNT(*) AS user_count
-        FROM users
-        WHERE join_date >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
-        GROUP BY month
+            count(*) AS user_count
+        from users
+        where join_date >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
+        group by month
         ORDER BY month
     """)
     growth_data = cursor.fetchall()
@@ -5351,13 +5343,13 @@ def generate_charts(cursor, time_range):
     
     # 6. Reviews Activity (Bar Chart)
     cursor.execute("""
-        SELECT 
+        select 
             DATE_FORMAT(review_date, '%Y-%m') AS month,
-            COUNT(*) AS review_count,
+            count(*) AS review_count,
             AVG(ratings) AS avg_rating
-        FROM reviews
-        WHERE review_date >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
-        GROUP BY month
+        from reviews
+        where review_date >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
+        group by month
         ORDER BY month
     """)
     review_data = cursor.fetchall()
@@ -5405,15 +5397,15 @@ def compare_users(username):
 
     # Current logged-in user
     cursor.execute("""
-        SELECT user_id, username, first_name, last_name, profile_image_url
-        FROM users WHERE user_id = %s
+        select user_id, username, first_name, last_name, profile_image_url
+        from users where user_id = %s
     """, (session["user_id"],))
     me = cursor.fetchone()
 
     # The other user
     cursor.execute("""
-        SELECT user_id, username, first_name, last_name, profile_image_url
-        FROM users WHERE username = %s
+        select user_id, username, first_name, last_name, profile_image_url
+        from users where username = %s
     """, (username,))
     other = cursor.fetchone()
 
@@ -5425,21 +5417,21 @@ def compare_users(username):
     def get_user_data(uid):
         # All book_ids on any shelf
         cursor.execute("""
-            SELECT DISTINCT b.book_id
-            FROM user_shelf_books usb
-            JOIN shelves s ON usb.shelf_id = s.shelf_id
-            JOIN books b ON usb.book_id = b.book_id
-            WHERE s.user_id = %s
+            select DISTINCT b.book_id
+            from user_shelf_books usb
+            join shelves s ON usb.shelf_id = s.shelf_id
+            join books b ON usb.book_id = b.book_id
+            where s.user_id = %s
         """, (uid,))
         all_books = {r["book_id"] for r in cursor.fetchall()}
 
         # Books per shelf name
         cursor.execute("""
-            SELECT s.name AS shelf_name, b.book_id
-            FROM user_shelf_books usb
-            JOIN shelves s ON usb.shelf_id = s.shelf_id
-            JOIN books b ON usb.book_id = b.book_id
-            WHERE s.user_id = %s
+            select s.name AS shelf_name, b.book_id
+            from user_shelf_books usb
+            join shelves s ON usb.shelf_id = s.shelf_id
+            join books b ON usb.book_id = b.book_id
+            where s.user_id = %s
         """, (uid,))
         shelf_books = {}
         for row in cursor.fetchall():
@@ -5447,7 +5439,7 @@ def compare_users(username):
 
         # Ratings
         cursor.execute("""
-            SELECT book_id, ratings FROM reviews WHERE user_id = %s AND ratings IS NOT NULL
+            select book_id, ratings from reviews where user_id = %s AND ratings IS NOT NULL
         """, (uid,))
         ratings = {r["book_id"]: r["ratings"] for r in cursor.fetchall()}
 
@@ -5456,11 +5448,11 @@ def compare_users(username):
 
         # Favourite genres (top 3)
         cursor.execute("""
-            SELECT g.genre_name, COUNT(*) AS cnt
-            FROM user_genres ug
-            JOIN genres g ON ug.genre_id = g.genre_id
-            WHERE ug.user_id = %s
-            GROUP BY g.genre_id ORDER BY cnt DESC LIMIT 3
+            select g.genre_name, count(*) AS cnt
+            from user_genres ug
+            join genres g ON ug.genre_id = g.genre_id
+            where ug.user_id = %s
+            group by g.genre_id ORDER BY cnt DESC LIMIT 3
         """, (uid,))
         fav_genres = [r["genre_name"] for r in cursor.fetchall()]
 
@@ -5497,9 +5489,9 @@ def compare_users(username):
             return []
         placeholders = ','.join(['%s'] * len(ids))
         cursor.execute(f"""
-            SELECT b.book_id, b.title, b.cover_image_url, a.name AS author
-            FROM books b LEFT JOIN authors a ON b.author_id = a.author_id
-            WHERE b.book_id IN ({placeholders}) LIMIT {limit}
+            select b.book_id, b.title, b.cover_image_url, a.name AS author
+            from books b left join authors a ON b.author_id = a.author_id
+            where b.book_id IN ({placeholders}) LIMIT {limit}
         """, list(ids))
         return cursor.fetchall()
 
@@ -5596,9 +5588,9 @@ def save_pdf_reading_progress(book_id):
     try:
         # Confirm the book exists and obtain its recorded page count
         cursor.execute("""
-            SELECT page_count
-            FROM books
-            WHERE book_id = %s
+            select page_count
+            from books
+            where book_id = %s
         """, (book_id,))
         book = cursor.fetchone()
 
@@ -5619,7 +5611,7 @@ def save_pdf_reading_progress(book_id):
 
         # Use the existing unique key (user_id, book_id)
         cursor.execute("""
-            INSERT INTO reading_progress
+            insert INTO reading_progress
                 (user_id, book_id, current_page, total_pages, start_date)
             VALUES (%s, %s, %s, %s, CURDATE())
             ON DUPLICATE KEY UPDATE
@@ -5677,7 +5669,7 @@ def update_progress(book_id):
     cursor = conn.cursor(dictionary=True)
  
     # Fetch the real page count from the books table
-    cursor.execute("SELECT page_count FROM books WHERE book_id = %s", (book_id,))
+    cursor.execute("select page_count from books where book_id = %s", (book_id,))
     book = cursor.fetchone()
     real_page_count = book["page_count"] if book and book["page_count"] else None
  
@@ -5706,7 +5698,7 @@ def update_progress(book_id):
         return redirect(url_for("profile_root"))
  
     cursor.execute("""
-        INSERT INTO reading_progress (user_id, book_id, current_page, total_pages, start_date, notes)
+        insert INTO reading_progress (user_id, book_id, current_page, total_pages, start_date, notes)
         VALUES (%s, %s, %s, %s, %s, %s)
         ON DUPLICATE KEY UPDATE
             current_page = VALUES(current_page),
@@ -5737,8 +5729,8 @@ def mark_as_read(book_id):
     cursor = conn.cursor(dictionary=True)
  
     cursor.execute("""
-        SELECT shelf_id, name FROM shelves
-        WHERE user_id = %s AND name IN ('Currently Reading', 'Read')
+        select shelf_id, name from shelves
+        where user_id = %s AND name IN ('Currently Reading', 'Read')
     """, (session["user_id"],))
     shelves = {row["name"]: row["shelf_id"] for row in cursor.fetchall()}
  
@@ -5747,11 +5739,11 @@ def mark_as_read(book_id):
  
     if cr_id and read_id:
         cursor.execute(
-            "DELETE FROM user_shelf_books WHERE shelf_id = %s AND book_id = %s",
+            "DELETE from user_shelf_books where shelf_id = %s AND book_id = %s",
             (cr_id, book_id)
         )
         cursor.execute(
-            "INSERT IGNORE INTO user_shelf_books (shelf_id, book_id) VALUES (%s, %s)",
+            "insert IGNORE INTO user_shelf_books (shelf_id, book_id) VALUES (%s, %s)",
             (read_id, book_id)
         )
         conn.commit()
@@ -5777,7 +5769,7 @@ def my_stats():
 
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
-    cursor.execute("SELECT username FROM users WHERE user_id = %s", (session["user_id"],))
+    cursor.execute("select username from users where user_id = %s", (session["user_id"],))
     row = cursor.fetchone()
     cursor.close()
     conn.close()
@@ -5799,9 +5791,9 @@ def user_stats(username):
 
     # ---------- the user being viewed ----------
     cursor.execute("""
-        SELECT user_id, username, first_name, last_name,
+        select user_id, username, first_name, last_name,
                profile_image_url, join_date
-        FROM users WHERE username = %s
+        from users where username = %s
     """, (username,))
     user = cursor.fetchone()
 
@@ -5816,11 +5808,11 @@ def user_stats(username):
 
     # ---------- shelf counts ----------
     cursor.execute("""
-        SELECT s.name AS shelf_name, COUNT(DISTINCT usb.book_id) AS cnt
-        FROM shelves s
-        LEFT JOIN user_shelf_books usb ON usb.shelf_id = s.shelf_id
-        WHERE s.user_id = %s
-        GROUP BY s.shelf_id, s.name
+        select s.name AS shelf_name, count(DISTINCT usb.book_id) AS cnt
+        from shelves s
+        left join user_shelf_books usb ON usb.shelf_id = s.shelf_id
+        where s.user_id = %s
+        group by s.shelf_id, s.name
     """, (uid,))
     shelf_counts = {r["shelf_name"]: r["cnt"] for r in cursor.fetchall()}
 
@@ -5830,32 +5822,32 @@ def user_stats(username):
 
     # total distinct books across every shelf
     cursor.execute("""
-        SELECT COUNT(DISTINCT usb.book_id) AS cnt
-        FROM user_shelf_books usb
-        JOIN shelves s ON usb.shelf_id = s.shelf_id
-        WHERE s.user_id = %s
+        select count(DISTINCT usb.book_id) AS cnt
+        from user_shelf_books usb
+        join shelves s ON usb.shelf_id = s.shelf_id
+        where s.user_id = %s
     """, (uid,))
     total_books = cursor.fetchone()["cnt"] or 0
 
     # ---------- pages read ----------
     cursor.execute("""
-        SELECT COALESCE(SUM(COALESCE(rp.total_pages, b.page_count, 0)), 0) AS pages
-        FROM user_shelf_books usb
-        JOIN shelves s ON usb.shelf_id = s.shelf_id
-        JOIN books b   ON usb.book_id = b.book_id
-        LEFT JOIN reading_progress rp
+        select COALESCE(SUM(COALESCE(rp.total_pages, b.page_count, 0)), 0) AS pages
+        from user_shelf_books usb
+        join shelves s ON usb.shelf_id = s.shelf_id
+        join books b   ON usb.book_id = b.book_id
+        left join reading_progress rp
                ON rp.book_id = b.book_id AND rp.user_id = %s
-        WHERE s.user_id = %s AND s.name = 'Read'
+        where s.user_id = %s AND s.name = 'Read'
     """, (uid, uid))
     pages_read = int(cursor.fetchone()["pages"] or 0)
 
     # ---------- reviews & ratings ----------
     cursor.execute("""
-        SELECT COUNT(*) AS total,
+        select count(*) AS total,
                SUM(CASE WHEN review_text IS NOT NULL AND review_text <> '' THEN 1 ELSE 0 END) AS written,
                AVG(ratings) AS avg_rating
-        FROM reviews
-        WHERE user_id = %s AND ratings IS NOT NULL
+        from reviews
+        where user_id = %s AND ratings IS NOT NULL
     """, (uid,))
     rv = cursor.fetchone()
     total_rated    = rv["total"] or 0
@@ -5864,10 +5856,10 @@ def user_stats(username):
 
     # rating distribution 1..5
     cursor.execute("""
-        SELECT ratings, COUNT(*) AS cnt
-        FROM reviews
-        WHERE user_id = %s AND ratings IS NOT NULL
-        GROUP BY ratings
+        select ratings, count(*) AS cnt
+        from reviews
+        where user_id = %s AND ratings IS NOT NULL
+        group by ratings
     """, (uid,))
     raw_dist = {int(r["ratings"]): r["cnt"] for r in cursor.fetchall()}
     max_dist = max(raw_dist.values()) if raw_dist else 0
@@ -5883,14 +5875,14 @@ def user_stats(username):
 
     # ---------- genre breakdown (books actually on shelves) ----------
     cursor.execute("""
-        SELECT g.genre_name, COUNT(DISTINCT b.book_id) AS cnt
-        FROM user_shelf_books usb
-        JOIN shelves s      ON usb.shelf_id = s.shelf_id
-        JOIN books b        ON usb.book_id = b.book_id
-        JOIN book_genres bg ON bg.book_id = b.book_id
-        JOIN genres g       ON g.genre_id = bg.genre_id
-        WHERE s.user_id = %s
-        GROUP BY g.genre_id, g.genre_name
+        select g.genre_name, count(DISTINCT b.book_id) AS cnt
+        from user_shelf_books usb
+        join shelves s      ON usb.shelf_id = s.shelf_id
+        join books b        ON usb.book_id = b.book_id
+        join book_genres bg ON bg.book_id = b.book_id
+        join genres g       ON g.genre_id = bg.genre_id
+        where s.user_id = %s
+        group by g.genre_id, g.genre_name
         ORDER BY cnt DESC
         LIMIT 8
     """, (uid,))
@@ -5906,13 +5898,13 @@ def user_stats(username):
 
     # ---------- top authors ----------
     cursor.execute("""
-        SELECT a.author_id, a.name, COUNT(DISTINCT b.book_id) AS cnt
-        FROM user_shelf_books usb
-        JOIN shelves s   ON usb.shelf_id = s.shelf_id
-        JOIN books b     ON usb.book_id = b.book_id
-        JOIN authors a   ON b.author_id = a.author_id
-        WHERE s.user_id = %s
-        GROUP BY a.author_id, a.name
+        select a.author_id, a.name, count(DISTINCT b.book_id) AS cnt
+        from user_shelf_books usb
+        join shelves s   ON usb.shelf_id = s.shelf_id
+        join books b     ON usb.book_id = b.book_id
+        join authors a   ON b.author_id = a.author_id
+        where s.user_id = %s
+        group by a.author_id, a.name
         ORDER BY cnt DESC, a.name ASC
         LIMIT 5
     """, (uid,))
@@ -5923,17 +5915,17 @@ def user_stats(username):
 
     # ---------- currently reading, with progress ----------
     cursor.execute("""
-        SELECT b.book_id, b.title, b.cover_image_url,
+        select b.book_id, b.title, b.cover_image_url,
                a.name AS author_name,
                COALESCE(rp.current_page, 0) AS current_page,
                COALESCE(rp.total_pages, b.page_count, 0) AS total_pages
-        FROM user_shelf_books usb
-        JOIN shelves s ON usb.shelf_id = s.shelf_id
-        JOIN books b   ON usb.book_id = b.book_id
-        LEFT JOIN authors a ON b.author_id = a.author_id
-        LEFT JOIN reading_progress rp
+        from user_shelf_books usb
+        join shelves s ON usb.shelf_id = s.shelf_id
+        join books b   ON usb.book_id = b.book_id
+        left join authors a ON b.author_id = a.author_id
+        left join reading_progress rp
                ON rp.book_id = b.book_id AND rp.user_id = %s
-        WHERE s.user_id = %s AND s.name = 'Currently Reading'
+        where s.user_id = %s AND s.name = 'Currently Reading'
         ORDER BY usb.added_date DESC
         LIMIT 6
     """, (uid, uid))
@@ -5944,41 +5936,41 @@ def user_stats(username):
 
     # ---------- records ----------
     cursor.execute("""
-        SELECT b.book_id, b.title, b.cover_image_url, b.page_count, b.published_year
-        FROM user_shelf_books usb
-        JOIN shelves s ON usb.shelf_id = s.shelf_id
-        JOIN books b   ON usb.book_id = b.book_id
-        WHERE s.user_id = %s AND s.name = 'Read' AND b.page_count IS NOT NULL AND b.page_count > 0
+        select b.book_id, b.title, b.cover_image_url, b.page_count, b.published_year
+        from user_shelf_books usb
+        join shelves s ON usb.shelf_id = s.shelf_id
+        join books b   ON usb.book_id = b.book_id
+        where s.user_id = %s AND s.name = 'Read' AND b.page_count IS NOT NULL AND b.page_count > 0
         ORDER BY b.page_count DESC LIMIT 1
     """, (uid,))
     longest_book = cursor.fetchone()
 
     cursor.execute("""
-        SELECT b.book_id, b.title, b.cover_image_url, b.published_year
-        FROM user_shelf_books usb
-        JOIN shelves s ON usb.shelf_id = s.shelf_id
-        JOIN books b   ON usb.book_id = b.book_id
-        WHERE s.user_id = %s AND s.name = 'Read' AND b.published_year IS NOT NULL
+        select b.book_id, b.title, b.cover_image_url, b.published_year
+        from user_shelf_books usb
+        join shelves s ON usb.shelf_id = s.shelf_id
+        join books b   ON usb.book_id = b.book_id
+        where s.user_id = %s AND s.name = 'Read' AND b.published_year IS NOT NULL
         ORDER BY b.published_year ASC LIMIT 1
     """, (uid,))
     oldest_book = cursor.fetchone()
 
     cursor.execute("""
-        SELECT b.book_id, b.title, b.cover_image_url, r.ratings
-        FROM reviews r
-        JOIN books b ON r.book_id = b.book_id
-        WHERE r.user_id = %s
+        select b.book_id, b.title, b.cover_image_url, r.ratings
+        from reviews r
+        join books b ON r.book_id = b.book_id
+        where r.user_id = %s
         ORDER BY r.ratings DESC, r.review_date DESC LIMIT 1
     """, (uid,))
     top_rated_book = cursor.fetchone()
 
     # ---------- friends (accepted requests) ----------
     cursor.execute("""
-        SELECT COUNT(DISTINCT u.user_id) AS cnt
-        FROM friend_requests fr
-        JOIN users u ON (fr.requester_id = u.user_id AND fr.requestee_id = %s)
+        select count(DISTINCT u.user_id) AS cnt
+        from friend_requests fr
+        join users u ON (fr.requester_id = u.user_id AND fr.requestee_id = %s)
                      OR (fr.requestee_id = u.user_id AND fr.requester_id = %s)
-        WHERE fr.status = 'accepted'
+        where fr.status = 'accepted'
     """, (uid, uid))
     friends_count = cursor.fetchone()["cnt"]
 
@@ -6038,25 +6030,25 @@ def compare_books():
 
     def get_book(bid):
         cursor.execute("""
-            SELECT b.book_id, b.title, a.name AS author, s.name AS series,
+            select b.book_id, b.title, a.name AS author, s.name AS series,
                    b.published_year, b.cover_image_url, b.language,
                    b.description, b.page_count,
                    GROUP_CONCAT(DISTINCT g.genre_name SEPARATOR ', ') AS genres
-            FROM books b
-            LEFT JOIN authors a ON b.author_id = a.author_id
-            LEFT JOIN series s  ON b.series_id = s.series_id
-            LEFT JOIN book_genres bg ON b.book_id = bg.book_id
-            LEFT JOIN genres g  ON bg.genre_id = g.genre_id
-            WHERE b.book_id = %s
-            GROUP BY b.book_id
+            from books b
+            left join authors a ON b.author_id = a.author_id
+            left join series s  ON b.series_id = s.series_id
+            left join book_genres bg ON b.book_id = bg.book_id
+            left join genres g  ON bg.genre_id = g.genre_id
+            where b.book_id = %s
+            group by b.book_id
         """, (bid,))
         book = cursor.fetchone()
         if not book:
             return None
 
         cursor.execute("""
-            SELECT AVG(ratings) AS avg_rating, COUNT(*) AS total_reviews
-            FROM reviews WHERE book_id = %s AND ratings IS NOT NULL
+            select AVG(ratings) AS avg_rating, count(*) AS total_reviews
+            from reviews where book_id = %s AND ratings IS NOT NULL
         """, (bid,))
         r = cursor.fetchone()
         book["avg_rating"] = round(r["avg_rating"], 1) if r["avg_rating"] else 0
@@ -6064,9 +6056,9 @@ def compare_books():
 
         # how many readers have this book on any shelf, as a simple popularity signal
         cursor.execute("""
-            SELECT COUNT(DISTINCT usb.shelf_id) AS cnt
-            FROM user_shelf_books usb
-            WHERE usb.book_id = %s
+            select count(DISTINCT usb.shelf_id) AS cnt
+            from user_shelf_books usb
+            where usb.book_id = %s
         """, (bid,))
         book["shelved_count"] = cursor.fetchone()["cnt"] or 0
 
