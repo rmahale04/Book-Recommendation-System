@@ -529,10 +529,10 @@ def delete_book(book_id):
 
     try:
         # deleting from child table first
-        cursor.execute("DELETE FROM book_genres WHERE book_id=%s", (book_id,))
+        cursor.execute("delete from book_genres where book_id=%s", (book_id,))
 
         # then deleting from parent table
-        cursor.execute("DELETE FROM books WHERE book_id=%s", (book_id,))
+        cursor.execute("delete from books where book_id=%s", (book_id,))
 
         conn.commit()
         flash("Book deleted successfully.")
@@ -570,16 +570,16 @@ def admin_add_author():
         date_of_death = request.form.get("date_of_death") or None
         profile_image_url = request.form.get("profile_image_url") or None
 
-        # Check duplicate author
+        # checking duplicate author
         cursor.execute(
-            "SELECT author_id FROM authors WHERE LOWER(name) = LOWER(%s)",
+            "select author_id from authors where LOWER(name) = LOWER(%s)",
             (name,)
         )
         if cursor.fetchone():
             flash("Author already exists!", "warning")
         else:
             cursor.execute("""
-                INSERT INTO authors 
+                insert into authors 
                 (name, gender, biography, date_of_birth, date_of_death, profile_image_url)
                 VALUES (%s, %s, %s, %s, %s, %s)
             """, (name, gender, biography, date_of_birth, date_of_death, profile_image_url))
@@ -597,7 +597,7 @@ def admin_add_author():
     conn.close()
     return render_template("admin_add_author.html")
 
-# DELETE AUTHOR
+# delete author
 @app.route("/admin/authors/delete/<int:author_id>", methods=["POST"])
 def delete_author(author_id):
     if session.get("role", "").lower() != "admin":
@@ -608,13 +608,13 @@ def delete_author(author_id):
     cursor = conn.cursor()
 
     try:
-        # 1️⃣ Remove author reference from books
+        # remove author reference from books
         cursor.execute(
             "UPDATE books SET author_id=NULL WHERE author_id=%s",
             (author_id,)
         )
 
-        # 2️⃣ Delete author
+        # delete author
         cursor.execute(
             "DELETE FROM authors WHERE author_id=%s",
             (author_id,)
@@ -651,14 +651,14 @@ def edit_author(author_id):
         gender = request.form.get("gender") or None
         biography = request.form.get("biography") or None
 
-        # Website logic (dropdown + input)
+        # website logic (dropdown + input)
         website_option = request.form.get("website_option")
         if website_option == "none":
             website = None
         else:
             website = request.form.get("website") or None
         
-         # Image upload
+         # img upload
         file = request.files.get("profile_image")
 
         if file and file.filename != "":
@@ -674,11 +674,11 @@ def edit_author(author_id):
 
         try:
             cursor.execute("""
-                UPDATE authors
-                SET name=%s, gender=%s, biography=%s, 
+                update authors
+                set name=%s, gender=%s, biography=%s, 
                     date_of_birth=%s, date_of_death=%s,
                     profile_image_url=%s, website=%s
-                WHERE author_id=%s
+                where author_id=%s
             """, (name, gender, biography, dob, dod, profile_image, website, author_id))
 
             conn.commit()
@@ -712,7 +712,7 @@ def admin_add_genre():
     if request.method == "POST":
         genre_name = request.form["genre_name"].strip()
 
-        # Duplicate check
+        # duplicate checking of genres
         cursor.execute(
             "SELECT genre_id FROM genres WHERE LOWER(genre_name) = LOWER(%s)",
             (genre_name,)
@@ -721,7 +721,7 @@ def admin_add_genre():
             flash("Genre already exists!", "warning")
         else:
             cursor.execute(
-                "INSERT INTO genres (genre_name) VALUES (%s)",
+                "insert into genres (genre_name) values (%s)",
                 (genre_name,)
             )
             conn.commit()
@@ -748,34 +748,34 @@ def edit_genre(genre_id):
         new_name = request.form.get("genre_name").strip()
 
         try:
-            # 🔍 check if same name already exists
-            cursor.execute("SELECT * FROM genres WHERE genre_name=%s", (new_name,))
+            # check if same name already exists
+            cursor.execute("select * from genres where genre_name=%s", (new_name,))
             existing = cursor.fetchone()
 
             if existing:
                 existing_id = existing["genre_id"]
 
-                # ⚠️ if same record, do nothing
+                # if same record, do nothing
                 if existing_id == genre_id:
                     flash("No changes made.")
                 else:
-                    # 🔥 MERGE LOGIC
+                    # merge logic
 
-                    # 1️⃣ move book_genres
+                    # move book_genres
                     cursor.execute("""
                         UPDATE book_genres 
                         SET genre_id=%s 
                         WHERE genre_id=%s
                     """, (existing_id, genre_id))
 
-                    # 2️⃣ move user_genres
+                    # move user_genres
                     cursor.execute("""
                         UPDATE user_genres 
                         SET genre_id=%s 
                         WHERE genre_id=%s
                     """, (existing_id, genre_id))
 
-                    # 3️⃣ delete old genre
+                    # delete old genre
                     cursor.execute("DELETE FROM genres WHERE genre_id=%s", (genre_id,))
 
                     conn.commit()
