@@ -34,9 +34,8 @@ from review_sentiment import add_sentiment
 
 
 app = Flask(__name__)
-# os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = r"D:\netra college\sem 9\Book-Recommendation-System\secrets\readnext-pdf-reader-4bc11c49c9fd.json"
-os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = r"C:\Users\RUSHANG MAHALE\Desktop\Ruchita\sem7\Book-Recommendation-System\secrets\readnext-pdf-reader-4bc11c49c9fd.json"
-app.secret_key = "NextRead_2025_LoginKey!"
+os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = "" #json file path
+app.secret_key = "" # your key
 
 
 # --- OCR book-cover scanner settings ---
@@ -51,22 +50,13 @@ def upload_too_large(e):
 # Database configuration
 # =========================
 
-# netra
-# db_config = {
-#     "host": "localhost",
-#     "port": 3306,
-#     "user": "root",
-#     "password": "Netra@432",
-#     "database": "books_db1"
-# }
-
-# ruchita
+# database info details
 db_config = {
-    "host": "localhost",
-    "port": 3307,
-    "user": "root",
-    "password": "",
-    "database": "books_db1"
+    "host": "xyz",
+    "port": 1234,
+    "user": "root123",
+    "password": "", #password
+    "database": "" #db name
 }
 
 def get_db_connection():
@@ -78,7 +68,8 @@ def get_db_connection():
 def send_email(receiver_email, subject, body):
     try:
         # Login with your Gmail (use app password, not raw Gmail password)
-        yag = yagmail.SMTP("sanjaymahale2004@gmail.com", "vmph ujqw gymf flgx")
+        # yag = yagmail.SMTP(EMAIL ID, KEY)
+        yag = yagmail.SMTP("", "")
         yag.send(
             to=receiver_email,
             subject=subject,
@@ -168,14 +159,14 @@ def register():
             cursor = conn.cursor(dictionary=True)
 
             # email already exist or not
-            cursor.execute("SELECT * FROM users WHERE email=%s", (form_data["email"],))
+            cursor.execute("select * from users where email=%s", (form_data["email"],))
             if cursor.fetchone():
                 errors["email"] = "Email already exists."
                 conn.close()
                 return render_template("register.html", form_data=form_data, errors=errors)
             
             # username already exist or not
-            cursor.execute("SELECT * FROM users WHERE username=%s", (form_data["username"],))
+            cursor.execute("select * from users where username=%s", (form_data["username"],))
             if cursor.fetchone():
                 errors["username"] = "Username already exists."
                 conn.close()
@@ -239,7 +230,7 @@ def login():
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
 
-        cursor.execute("SELECT * FROM users WHERE email=%s OR username=%s", (identifier, identifier))
+        cursor.execute("select * from users where email=%s OR username=%s", (identifier, identifier))
         user = cursor.fetchone()
         conn.close()
 
@@ -288,7 +279,7 @@ def select_interests():
         # Save selected interests in user_genres table
         for gid in selected_genres:
             cursor.execute(
-                "INSERT IGNORE INTO user_genres (user_id, genre_id) VALUES (%s, %s)",
+                "insert ignore into user_genres (user_id, genre_id) values (%s, %s)",
                 (session["user_id"], gid)
             )
 
@@ -315,36 +306,36 @@ def admin_dashboard():
     cursor = conn.cursor(dictionary=True)
 
     # Fetch counts
-    cursor.execute("SELECT COUNT(*) AS total_books FROM books")
+    cursor.execute("select count(*) as total_books from books")
     total_books = cursor.fetchone()["total_books"]
 
-    cursor.execute("SELECT COUNT(*) AS total_authors FROM authors")
+    cursor.execute("select count(*) as total_authors from authors")
     total_authors = cursor.fetchone()["total_authors"]
 
-    cursor.execute("SELECT COUNT(*) AS total_users FROM users")
+    cursor.execute("select count(*) as total_users from users")
     total_users = cursor.fetchone()["total_users"]
 
-    cursor.execute("SELECT COUNT(*) AS total_genres FROM genres")
+    cursor.execute("select count(*) as total_genres from genres")
     total_genres = cursor.fetchone()["total_genres"]
 
     # Fetch details for each tab
     cursor.execute("""
-        SELECT b.book_id, b.title, a.name AS author, b.published_year, b.language
-        FROM books b
-        LEFT JOIN authors a ON b.author_id = a.author_id
+        select b.book_id, b.title, a.name as author, b.published_year, b.language
+        from books b
+        left join authors a on b.author_id = a.author_id
     """)
     books = cursor.fetchall()
 
-    cursor.execute("SELECT * FROM authors")
+    cursor.execute("select * from authors")
     authors = cursor.fetchall()
 
-    cursor.execute("SELECT * FROM users")
+    cursor.execute("select * from users")
     users = cursor.fetchall()
 
-    cursor.execute("SELECT * FROM genres")
+    cursor.execute("select * from genres")
     genres = cursor.fetchall()
 
-    cursor.execute("SELECT * FROM series")
+    cursor.execute("select * from series")
     series = cursor.fetchall()
 
     cursor.close()
@@ -374,16 +365,16 @@ def admin_add_book():
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
 
-    # Fetch authors
-    cursor.execute("SELECT author_id, name FROM authors")
+    # fetch authors
+    cursor.execute("select author_id, name from authors")
     authors = cursor.fetchall()
 
-    # Fetch series
-    cursor.execute("SELECT series_id, name FROM series ORDER BY name")
+    # fetch series
+    cursor.execute("select series_id, name from series order by name")
     series = cursor.fetchall()
 
-    # ✅ Fetch genres (NEW)
-    cursor.execute("SELECT genre_id, genre_name FROM genres ORDER BY genre_name")
+    # fetch genres (NEW)
+    cursor.execute("select genre_id, genre_name from genres order by genre_name")
     genres = cursor.fetchall()
 
     if request.method == "POST":
@@ -397,20 +388,20 @@ def admin_add_book():
         isbn = request.form.get("isbn")
         cover_image_url = request.form.get("cover_image_url")
 
-        # ✅ GET GENRES LIST
+        # get genre list
         selected_genres = request.form.getlist("genres")
 
         try:
-            # ✅ FIXED INSERT QUERY
+            # insert query
             cursor.execute("""
-                INSERT INTO books 
+                insert into books 
                 (title, author_id, series_id, published_year, language, description, isbn, cover_image_url)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             """, (title, author_id, series_id, published_year, language, description, isbn, cover_image_url))
 
             book_id = cursor.lastrowid
 
-            # ✅ INSERT INTO book_genres
+            # insert data in book_genres
             for genre_id in selected_genres:
                 cursor.execute("""
                     INSERT INTO book_genres (book_id, genre_id)
@@ -433,10 +424,10 @@ def admin_add_book():
         "admin_add_book.html",
         authors=authors,
         series=series,
-        genres=genres   # ✅ PASS GENRES
+        genres=genres
     )
 
-#books edit   
+# books edit   
 @app.route("/admin/books/edit/<int:book_id>", methods=["GET", "POST"])
 def edit_book(book_id):
     if session.get("role", "").lower() != "admin":
@@ -470,25 +461,25 @@ def edit_book(book_id):
         else:
             cover = request.form.get("existing_cover")
 
-        # ✅ UPDATE ALL FIELDS
+        # update fields
         cursor.execute("""
-            UPDATE books
-            SET title=%s, language=%s, published_year=%s,
+            update books
+            set title=%s, language=%s, published_year=%s,
                 author_id=%s, series_id=%s,
                 description=%s, isbn=%s, cover_image_url=%s
-            WHERE book_id=%s
+            where book_id=%s
         """, (title, language, year, author_id, series_id,
               description, isbn, cover, book_id))
 
-        # ✅ UPDATE GENRES
+        # update genres
         selected_genres = request.form.getlist("genres")
 
-        cursor.execute("DELETE FROM book_genres WHERE book_id=%s", (book_id,))
+        cursor.execute("delete from book_genres where book_id=%s", (book_id,))
 
         for genre_id in selected_genres:
             cursor.execute("""
-                INSERT INTO book_genres (book_id, genre_id)
-                VALUES (%s, %s)
+                insert into book_genres (book_id, genre_id)
+                values (%s, %s)
             """, (book_id, genre_id))
 
         conn.commit()
@@ -499,19 +490,19 @@ def edit_book(book_id):
         return redirect(url_for("admin_dashboard"))
 
     # ---------------- GET ----------------
-    cursor.execute("SELECT * FROM books WHERE book_id=%s", (book_id,))
+    cursor.execute("select * from books where book_id=%s", (book_id,))
     book = cursor.fetchone()
 
-    cursor.execute("SELECT author_id, name FROM authors")
+    cursor.execute("select author_id, name from authors")
     authors = cursor.fetchall()
 
-    cursor.execute("SELECT series_id, name FROM series")
+    cursor.execute("select series_id, name from series")
     series = cursor.fetchall()
 
-    cursor.execute("SELECT genre_id, genre_name FROM genres ORDER BY genre_name")
+    cursor.execute("select genre_id, genre_name from genres order by genre_name")
     genres = cursor.fetchall()
 
-    cursor.execute("SELECT genre_id FROM book_genres WHERE book_id=%s", (book_id,))
+    cursor.execute("select genre_id from book_genres where book_id=%s", (book_id,))
     selected_genres = [str(row["genre_id"]) for row in cursor.fetchall()]
 
     cursor.close()
@@ -537,10 +528,10 @@ def delete_book(book_id):
     cursor = conn.cursor()
 
     try:
-        # 1️⃣ Delete from child table first
+        # deleting from child table first
         cursor.execute("DELETE FROM book_genres WHERE book_id=%s", (book_id,))
 
-        # 2️⃣ Then delete from parent table
+        # then deleting from parent table
         cursor.execute("DELETE FROM books WHERE book_id=%s", (book_id,))
 
         conn.commit()
